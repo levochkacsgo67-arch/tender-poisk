@@ -80,7 +80,7 @@
     }
     .search-main {
       display: grid;
-      grid-template-columns: 1fr 176px 130px auto;
+      grid-template-columns: 1fr 176px 130px;
       gap: 8px;
       align-items: center;
     }
@@ -573,7 +573,6 @@
           <option value="all">Вся Россия</option>
         </select>
         <input id="f-price-to" type="number" min="0" value="400000" placeholder="Цена до ₽">
-        <button id="search-btn" type="submit" class="btn btn-primary wide">Найти</button>
       </div>
 
       <div id="extra-filters" class="extra-filters">
@@ -741,16 +740,20 @@
       return days > 0 ? ` (${days} дн. ${hours} ч.)` : ` (${hours} ч.)`;
     }
 
+    let searchController = null;
+    let searchTimer = null;
+
     async function runSearch(page = 1) {
-      const btn = document.getElementById('search-btn');
+      if (searchController) searchController.abort();
+      searchController = new AbortController();
+
       const errBox = document.getElementById('error-box');
       const resultsEl = document.getElementById('results');
       const countEl = document.getElementById('count-line');
       const pagEl = document.getElementById('pagination');
 
       errBox.style.display = 'none';
-      btn.disabled = true;
-      btn.textContent = 'Ищу...';
+      countEl.textContent = 'Ищу...';
       resultsEl.innerHTML = '<div class="status-box">Загрузка...</div>';
       pagEl.innerHTML = '';
 
@@ -783,7 +786,7 @@
         if (cachedSearch && (Date.now() - cachedSearch.ts) < 60000) {
           data = cachedSearch.data;
         } else {
-          const res = await apiFetch('/api/search?' + queryKey);
+          const res = await apiFetch('/api/search?' + queryKey, { signal: searchController.signal });
           data = await res.json();
           if (!res.ok || data.error) throw new Error(data.error || 'Ошибка запроса');
           searchCache.set(queryKey, { ts: Date.now(), data });
@@ -832,12 +835,11 @@
           pagEl.innerHTML = pagHtml;
         }
       } catch (e) {
+        if (e.name === 'AbortError') return;
         errBox.textContent = e.message;
         errBox.style.display = 'block';
+        countEl.textContent = '';
         resultsEl.innerHTML = '';
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Найти';
       }
     }
 
@@ -1064,6 +1066,16 @@
 
     document.addEventListener('gesturestart', e => e.preventDefault());
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+    const searchForm = document.querySelector('.search-box');
+    searchForm.addEventListener('change', e => {
+      if (e.target.matches('select')) runSearch(1);
+    });
+    searchForm.addEventListener('input', e => {
+      if (e.target.matches('input[type="text"], input[type="number"]')) {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => runSearch(1), 350);
+      }
+    });
     initApiBase().then(() => runSearch(1));
 
     (function initSnow() {
