@@ -575,6 +575,12 @@
       } catch (_) {}
     }
 
+    function apiFetch(path, opts = {}) {
+      const headers = Object.assign({}, opts.headers || {});
+      if (API_BASE) headers['X-Pinggy-No-Screen'] = '1';
+      return fetch(API_BASE + path, Object.assign({}, opts, { headers }));
+    }
+
     function toggleExtra() {
       document.getElementById('extra-filters').classList.toggle('open');
     }
@@ -678,7 +684,7 @@
       });
 
       try {
-        const res = await fetch(API_BASE + '/api/search?' + params.toString());
+        const res = await apiFetch('/api/search?' + params.toString());
         const data = await res.json();
         if (!res.ok || data.error) throw new Error(data.error || 'Ошибка запроса');
 
@@ -743,7 +749,7 @@
       bodyEl.innerHTML = '<div class="status-box">Загружаю данные...</div>';
 
       try {
-        const res = await fetch(API_BASE + '/api/tender?regNumber=' + encodeURIComponent(regNumber));
+        const res = await apiFetch('/api/tender?regNumber=' + encodeURIComponent(regNumber));
         const d = await res.json();
 
         if (d.error) {
@@ -829,7 +835,7 @@
       btn.disabled = true;
       btn.textContent = 'Сохраняю...';
       try {
-        const res = await fetch(API_BASE + '/api/save-lot', {
+        const res = await apiFetch('/api/save-lot', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ regNumber }),
@@ -865,7 +871,7 @@
       bodyEl.innerHTML = '<div class="status-box">Загрузка настроек...</div>';
 
       try {
-        const cfg = await (await fetch(API_BASE + '/api/filters')).json();
+        const cfg = await (await apiFetch('/api/filters')).json();
         bodyEl.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:12px;">
             <div>
@@ -908,7 +914,7 @@
         customWords: splitList('cfg-custom'),
         actualDays: Number(document.getElementById('cfg-days').value || 45),
       };
-      await fetch(API_BASE + '/api/filters', {
+      await apiFetch('/api/filters', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -918,7 +924,7 @@
     }
 
     async function resetFilterConfig() {
-      await fetch(API_BASE + '/api/filters/reset', { method: 'POST' });
+      await apiFetch('/api/filters/reset', { method: 'POST' });
       openFilterConfig();
       runSearch(1);
     }
