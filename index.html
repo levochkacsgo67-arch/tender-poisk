@@ -41,7 +41,21 @@
       -webkit-font-smoothing: antialiased;
     }
 
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #snow-canvas { display: none; }
+    }
+
     .container {
+      position: relative;
+      z-index: 1;
       max-width: 980px;
       margin: 0 auto;
       padding: 20px 16px 56px;
@@ -81,10 +95,16 @@
     }
     select {
       height: 42px;
-      padding-right: 28px;
+      padding-right: 34px;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      cursor: pointer;
     }
     textarea {
       min-height: 112px;
@@ -187,21 +207,63 @@
       font-weight: 500;
     }
     .checks {
-      display: flex;
-      gap: 12px;
-      min-height: 40px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      min-height: 42px;
       align-items: center;
     }
-    .checks label {
+    .law-pill {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      justify-content: center;
+      gap: 7px;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 10px;
       font-size: 13px;
-      color: var(--text);
-      margin: 0;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--muted);
       cursor: pointer;
+      user-select: none;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      margin: 0 !important;
     }
-    .checks input { width: auto; min-height: auto; }
+    .law-pill input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      width: 0;
+      height: 0;
+    }
+    .law-pill::before {
+      content: "";
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1.5px solid var(--border-strong);
+      background: transparent;
+      flex-shrink: 0;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .law-pill:has(input:checked) {
+      background: var(--surface-elevated);
+      border-color: var(--ink);
+      color: var(--text);
+    }
+    .law-pill:has(input:checked)::before {
+      border-color: var(--ink);
+      background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23090a0d' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/10px 10px no-repeat;
+    }
+    @media (hover: hover) {
+      .law-pill:hover { border-color: var(--border-strong); }
+    }
+    @media (max-width: 860px) {
+      .law-pill { height: 44px; font-size: 14px; }
+    }
 
     .btn {
       display: inline-flex;
@@ -479,6 +541,7 @@
   </style>
 </head>
 <body>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
   <main class="container">
     <form class="search-box" onsubmit="event.preventDefault(); runSearch(1);">
       <div class="search-main">
@@ -531,9 +594,12 @@
           <label for="f-exclude-words">Минус-слова (через запятую)</label>
           <input id="f-exclude-words" type="text" placeholder="топливо, уголь">
         </div>
-        <div class="checks">
-          <label><input id="f-44" type="checkbox" checked> 44-ФЗ</label>
-          <label><input id="f-223" type="checkbox" checked> 223-ФЗ</label>
+        <div>
+          <label>Законы</label>
+          <div class="checks">
+            <label class="law-pill"><input id="f-44" type="checkbox" checked onchange="runSearch(1)"> 44-ФЗ</label>
+            <label class="law-pill"><input id="f-223" type="checkbox" checked onchange="runSearch(1)"> 223-ФЗ</label>
+          </div>
         </div>
       </div>
 
@@ -581,10 +647,26 @@
       } catch (_) {}
     }
 
+    const searchCache = new Map();
+    const tenderCache = new Map();
+    const itemsByReg = new Map();
+
     function apiFetch(path, opts = {}) {
-      const headers = Object.assign({}, opts.headers || {});
-      if (API_BASE) headers['X-Pinggy-No-Screen'] = '1';
-      return fetch(API_BASE + path, Object.assign({}, opts, { headers }));
+      return fetch(API_BASE + path, opts);
+    }
+
+    function prefetchTop(items) {
+      const top = (items || []).slice(0, 3);
+      top.forEach((it, idx) => {
+        if (!it.regNumber || tenderCache.has(it.regNumber)) return;
+        setTimeout(() => {
+          if (tenderCache.has(it.regNumber)) return;
+          apiFetch('/api/tender?regNumber=' + encodeURIComponent(it.regNumber))
+            .then(r => r.ok ? r.json() : null)
+            .then(d => { if (d && !d.error) tenderCache.set(it.regNumber, d); })
+            .catch(() => {});
+        }, 250 + idx * 180);
+      });
     }
 
     function shortWay(way) {
@@ -672,10 +754,19 @@
         perPage: '25',
       });
 
+      const queryKey = params.toString();
+      const cachedSearch = searchCache.get(queryKey);
+
       try {
-        const res = await apiFetch('/api/search?' + params.toString());
-        const data = await res.json();
-        if (!res.ok || data.error) throw new Error(data.error || 'Ошибка запроса');
+        let data;
+        if (cachedSearch && (Date.now() - cachedSearch.ts) < 60000) {
+          data = cachedSearch.data;
+        } else {
+          const res = await apiFetch('/api/search?' + queryKey);
+          data = await res.json();
+          if (!res.ok || data.error) throw new Error(data.error || 'Ошибка запроса');
+          searchCache.set(queryKey, { ts: Date.now(), data });
+        }
 
         countEl.textContent = data.filteredOut
           ? `Найдено: ${data.total} (скрыто по фильтрам: ${data.filteredOut})`
@@ -685,6 +776,9 @@
           resultsEl.innerHTML = '<div class="status-box">Ничего не найдено</div>';
           return;
         }
+
+        data.items.forEach(it => { if (it.regNumber) itemsByReg.set(it.regNumber, it); });
+        prefetchTop(data.items);
 
         resultsEl.innerHTML = data.items.map(item => `
           <article class="card" onclick="openTender('${esc(item.regNumber)}', '${esc(item.link)}')">
@@ -733,13 +827,31 @@
       const bodyEl = document.getElementById('m-body');
 
       backdrop.classList.add('open');
-      metaEl.textContent = `№ ${regNumber}`;
-      titleEl.textContent = 'Загрузка...';
-      bodyEl.innerHTML = '<div class="status-box">Загружаю данные...</div>';
+      const preview = itemsByReg.get(regNumber);
+      if (preview) {
+        metaEl.innerHTML = `<span>№ ${esc(regNumber)} · ${esc(shortWay(preview.way))}</span>${preview.etpShort ? `<span class="etp-tag">${esc(preview.etpShort)}</span>` : ''}`;
+        titleEl.textContent = cleanText(preview.object) || ('Закупка № ' + regNumber);
+        bodyEl.innerHTML = `
+          <div class="kv-grid">
+            <div class="kv-item"><div class="k">Цена (НМЦК)</div><div class="v">${fmtMoney(preview.price)}</div></div>
+            <div class="kv-item"><div class="k">Подача до (Южно-Сахалинск)</div><div class="v">${esc(fmtDate(preview.endDT))}${esc(daysLeftText(preview.endDT))}</div></div>
+            <div class="kv-item"><div class="k">Заказчик</div><div class="v">${esc(cleanText(preview.customer) || '-')}</div></div>
+          </div>
+          <div class="status-box">Подгружаю товары и документы...</div>
+        `;
+      } else {
+        metaEl.textContent = `№ ${regNumber}`;
+        titleEl.textContent = 'Загрузка...';
+        bodyEl.innerHTML = '<div class="status-box">Загружаю данные...</div>';
+      }
 
       try {
-        const res = await apiFetch('/api/tender?regNumber=' + encodeURIComponent(regNumber));
-        const d = await res.json();
+        let d = tenderCache.get(regNumber);
+        if (!d) {
+          const res = await apiFetch('/api/tender?regNumber=' + encodeURIComponent(regNumber));
+          d = await res.json();
+          if (d && !d.error) tenderCache.set(regNumber, d);
+        }
 
         if (d.error) {
           titleEl.textContent = 'Закупка № ' + regNumber;
@@ -908,12 +1020,14 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      searchCache.clear();
       closeModal();
       runSearch(1);
     }
 
     async function resetFilterConfig() {
       await apiFetch('/api/filters/reset', { method: 'POST' });
+      searchCache.clear();
       openFilterConfig();
       runSearch(1);
     }
@@ -930,6 +1044,55 @@
     document.addEventListener('gesturestart', e => e.preventDefault());
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
     initApiBase().then(() => runSearch(1));
+
+    (function initSnow() {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const canvas = document.getElementById('snow-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let w = 0, h = 0, flakes = [];
+      const count = window.innerWidth < 760 ? 34 : 58;
+
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+      }
+      function makeFlake(randomY) {
+        return {
+          x: Math.random() * (w || window.innerWidth),
+          y: randomY ? Math.random() * (h || window.innerHeight) : -8,
+          r: 0.9 + Math.random() * 2.1,
+          vy: 0.45 + Math.random() * 0.95,
+          vx: (Math.random() - 0.5) * 0.35,
+          sway: Math.random() * Math.PI * 2,
+          alpha: 0.16 + Math.random() * 0.36
+        };
+      }
+      resize();
+      window.addEventListener('resize', resize);
+      for (let i = 0; i < count; i++) flakes.push(makeFlake(true));
+
+      function tick() {
+        if (!document.hidden) {
+          ctx.clearRect(0, 0, w, h);
+          for (let i = 0; i < flakes.length; i++) {
+            const f = flakes[i];
+            f.sway += 0.014;
+            f.x += f.vx + Math.sin(f.sway) * 0.25;
+            f.y += f.vy;
+            if (f.y > h + 6) flakes[i] = makeFlake(false);
+            if (f.x > w + 6) f.x = -6;
+            else if (f.x < -6) f.x = w + 6;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(226, 232, 240, ${f.alpha})`;
+            ctx.fill();
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
   </script>
 </body>
 </html>
