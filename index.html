@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
   <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111317'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='system-ui,sans-serif' font-size='17' font-weight='700' fill='%23f1f5f9'%3E%D0%A2%3C/text%3E%3C/svg%3E">
   <title>Тендеры - Южно-Сахалинск</title>
   <style>
     :root {
@@ -558,6 +559,50 @@
       font-size: 12px;
       display: none;
     }
+    .copy-num {
+      background: none;
+      border: 0;
+      padding: 0 3px;
+      margin: 0;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: color 0.15s, background 0.15s;
+    }
+    @media (hover: hover) {
+      .copy-num:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+    }
+    .left-urgent { color: #fbbf24; font-weight: 600; }
+    .scroll-top {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 90;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: rgba(17, 19, 23, 0.92);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.2s, transform 0.2s, border-color 0.15s;
+    }
+    .scroll-top.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+    @media (hover: hover) {
+      .scroll-top:hover { border-color: var(--ink); }
+    }
   </style>
 </head>
 <body>
@@ -639,6 +684,10 @@
     <div id="pagination" class="pagination"></div>
   </main>
 
+  <button id="scroll-top" class="scroll-top" type="button" aria-label="Наверх" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+  </button>
+
   <div id="modal-backdrop" class="modal-backdrop" onclick="if (event.target === this) closeModal();">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
       <div class="modal-head">
@@ -703,8 +752,31 @@
     function cleanText(s) {
       return String(s || '')
         .replace(/([А-Яа-яЁёA-Za-z0-9])"([А-Яа-яЁёA-Za-z0-9])/g, '$1 "$2')
+        .replace(/"\s+([А-Яа-яЁёA-Za-z0-9])/g, '"$1')
         .replace(/\s{2,}/g, ' ')
         .trim();
+    }
+
+    function copyReg(reg, el) {
+      if (!navigator.clipboard) return;
+      navigator.clipboard.writeText(reg).then(() => {
+        const prev = el.textContent;
+        el.textContent = 'Скопировано';
+        setTimeout(() => { el.textContent = prev; }, 900);
+      }).catch(() => {});
+    }
+
+    function daysLeftBadge(iso) {
+      if (!iso) return '';
+      const dateOnly = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})([+-]\d{2}:\d{2})?$/);
+      const norm = dateOnly ? `${dateOnly[1]}-${dateOnly[2]}-${dateOnly[3]}T23:59:59${dateOnly[4] || '+11:00'}` : iso;
+      const end = new Date(norm);
+      if (Number.isNaN(end.getTime())) return '';
+      const diffHours = Math.round((end - new Date()) / 3600000);
+      if (diffHours < 0) return ' · <span class="left-urgent">истёк</span>';
+      const days = Math.floor(diffHours / 24);
+      const label = days > 0 ? `${days} дн.` : `${diffHours} ч.`;
+      return diffHours < 72 ? ` · <span class="left-urgent">${label}</span>` : ` · ${label}`;
     }
 
     function fmtMoney(val) {
@@ -808,7 +880,7 @@
           <article class="card" onclick="openTender('${esc(item.regNumber)}', '${esc(item.link)}')">
             <div class="card-left">
               <div class="card-meta">
-                <span>${esc(item.fz)} · ${esc(shortWay(item.way))} · № ${esc(item.regNumber)}</span>
+                <span>${esc(item.fz)} · ${esc(shortWay(item.way))} · <button type="button" class="copy-num" title="Копировать номер" onclick="event.stopPropagation(); copyReg('${esc(item.regNumber)}', this)">№ ${esc(item.regNumber)}</button></span>
                 ${item.etpShort ? `<span class="etp-tag">${esc(item.etpShort)}</span>` : ''}
               </div>
               <div class="card-title">${esc(cleanText(item.object))}</div>
@@ -817,7 +889,7 @@
             <div class="card-right">
               <div class="card-price-wrap">
                 <div class="price">${fmtMoney(item.price)}</div>
-                <div class="date-line">${item.endDT ? 'До ' + esc(fmtDate(item.endDT)) + ' (SAH)' : 'Размещено ' + esc(item.published || '-')}</div>
+                <div class="date-line">${item.endDT ? 'До ' + esc(fmtDate(item.endDT)) + ' (SAH)' + daysLeftBadge(item.endDT) : 'Размещено ' + esc(item.published || '-')}</div>
               </div>
               ${item.etpDirectUrl
                 ? `<a class="btn btn-ghost btn-sm" href="${esc(item.etpDirectUrl)}" target="_blank" onclick="event.stopPropagation()">На ${esc(item.etpShort || 'площадку')} ↗</a>`
@@ -1066,6 +1138,10 @@
 
     document.addEventListener('gesturestart', e => e.preventDefault());
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+    const scrollTopBtn = document.getElementById('scroll-top');
+    window.addEventListener('scroll', () => {
+      scrollTopBtn.classList.toggle('show', window.scrollY > 420);
+    }, { passive: true });
     const searchForm = document.querySelector('.search-box');
     searchForm.addEventListener('change', e => {
       if (e.target.matches('select')) runSearch(1);
