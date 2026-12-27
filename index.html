@@ -139,18 +139,27 @@
       position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       min-height: 34px;
       padding: 6px 13px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 500;
       border: 1px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--muted);
+      background: #12151a;
+      color: #7c8798;
       cursor: pointer;
       user-select: none;
       transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .chip::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #333b48;
+      flex-shrink: 0;
+      transition: background 0.15s;
     }
     .chip input {
       position: absolute;
@@ -160,22 +169,25 @@
       height: 0;
     }
     .chip:has(input:checked) {
-      background: var(--ink);
-      border-color: var(--ink);
-      color: var(--ink-text);
+      background: #1e232d;
+      border-color: #475569;
+      color: var(--text);
+    }
+    .chip:has(input:checked)::before {
+      background: #cbd5e1;
     }
     .chip-settings {
       margin-left: auto;
       min-height: 34px;
-      background: var(--surface-soft);
-      color: var(--text);
+      background: transparent;
+      color: var(--muted);
       border: 1px solid var(--border);
       padding: 6px 13px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
-      transition: border-color 0.15s;
+      transition: border-color 0.15s, color 0.15s;
     }
     @media (max-width: 860px) {
       .chip, .chip-settings {
@@ -186,8 +198,8 @@
       .chip-settings { margin-left: 0; }
     }
     @media (hover: hover) {
-      .chip:hover { border-color: var(--border-strong); }
-      .chip-settings:hover { border-color: var(--ink); }
+      .chip:hover { border-color: var(--border-strong); color: var(--text); }
+      .chip-settings:hover { border-color: var(--border-strong); color: var(--text); }
     }
 
     .extra-filters {
@@ -196,14 +208,14 @@
       gap: 10px;
       margin-top: 12px;
       padding-top: 12px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
       align-items: end;
     }
-    .extra-filters label {
+    .extra-filters > div > label {
       display: block;
       font-size: 11px;
       color: var(--muted);
-      margin-bottom: 4px;
+      margin-bottom: 5px;
       font-weight: 500;
     }
     .checks {
@@ -220,17 +232,16 @@
       justify-content: center;
       gap: 7px;
       height: 42px;
-      padding: 0 12px;
+      padding: 0 10px;
       border-radius: 10px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 500;
       border: 1px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--muted);
+      background: #12151a;
+      color: #7c8798;
       cursor: pointer;
       user-select: none;
       transition: background 0.15s, border-color 0.15s, color 0.15s;
-      margin: 0 !important;
     }
     .law-pill input {
       position: absolute;
@@ -244,19 +255,19 @@
       width: 14px;
       height: 14px;
       border-radius: 4px;
-      border: 1.5px solid var(--border-strong);
+      border: 1.5px solid #3f4857;
       background: transparent;
       flex-shrink: 0;
       transition: background 0.15s, border-color 0.15s;
     }
     .law-pill:has(input:checked) {
-      background: var(--surface-elevated);
-      border-color: var(--ink);
+      background: #1e232d;
+      border-color: #475569;
       color: var(--text);
     }
     .law-pill:has(input:checked)::before {
-      border-color: var(--ink);
-      background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23090a0d' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/10px 10px no-repeat;
+      border-color: #94a3b8;
+      background: #cbd5e1 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23090a0d' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/10px 10px no-repeat;
     }
     @media (hover: hover) {
       .law-pill:hover { border-color: var(--border-strong); }
@@ -1050,8 +1061,9 @@
       const canvas = document.getElementById('snow-canvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      let w = 0, h = 0, flakes = [];
+      let w = 0, h = 0, flakes = [], trail = [];
       const count = window.innerWidth < 760 ? 34 : 58;
+      const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
 
       function resize() {
         w = canvas.width = window.innerWidth;
@@ -1072,6 +1084,13 @@
       window.addEventListener('resize', resize);
       for (let i = 0; i < count; i++) flakes.push(makeFlake(true));
 
+      if (canHover) {
+        window.addEventListener('mousemove', e => {
+          trail.push({ x: e.clientX, y: e.clientY, life: 1 });
+          if (trail.length > 22) trail.shift();
+        }, { passive: true });
+      }
+
       function tick() {
         if (!document.hidden) {
           ctx.clearRect(0, 0, w, h);
@@ -1087,6 +1106,22 @@
             ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
             ctx.fillStyle = `rgba(226, 232, 240, ${f.alpha})`;
             ctx.fill();
+          }
+          if (trail.length > 1) {
+            for (let i = trail.length - 1; i >= 0; i--) {
+              trail[i].life -= 0.045;
+              if (trail[i].life <= 0) trail.splice(i, 1);
+            }
+            for (let i = 1; i < trail.length; i++) {
+              const p0 = trail[i - 1], p1 = trail[i];
+              ctx.beginPath();
+              ctx.moveTo(p0.x, p0.y);
+              ctx.lineTo(p1.x, p1.y);
+              ctx.strokeStyle = `rgba(203, 213, 225, ${p1.life * 0.28})`;
+              ctx.lineWidth = Math.max(0.6, p1.life * 2.4);
+              ctx.lineCap = 'round';
+              ctx.stroke();
+            }
           }
         }
         requestAnimationFrame(tick);
