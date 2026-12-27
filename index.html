@@ -49,8 +49,16 @@
       pointer-events: none;
       z-index: 0;
     }
+    .cursor-trail {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
     @media (prefers-reduced-motion: reduce) {
-      #snow-canvas { display: none; }
+      #snow-canvas, .cursor-trail { display: none; }
     }
 
     .container {
@@ -204,7 +212,7 @@
 
     .extra-filters {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 10px;
       margin-top: 12px;
       padding-top: 12px;
@@ -221,7 +229,7 @@
     .checks {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      gap: 6px;
       min-height: 42px;
       align-items: center;
     }
@@ -230,12 +238,13 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
+      gap: 5px;
       height: 42px;
-      padding: 0 10px;
+      padding: 0 8px;
       border-radius: 10px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 500;
+      white-space: nowrap;
       border: 1px solid var(--border);
       background: #12151a;
       color: #7c8798;
@@ -553,6 +562,7 @@
 </head>
 <body>
   <canvas id="snow-canvas" aria-hidden="true"></canvas>
+  <canvas class="cursor-trail" aria-hidden="true"></canvas>
   <main class="container">
     <form class="search-box" onsubmit="event.preventDefault(); runSearch(1);">
       <div class="search-main">
@@ -1061,9 +1071,8 @@
       const canvas = document.getElementById('snow-canvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      let w = 0, h = 0, flakes = [], trail = [];
+      let w = 0, h = 0, flakes = [];
       const count = window.innerWidth < 760 ? 34 : 58;
-      const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
 
       function resize() {
         w = canvas.width = window.innerWidth;
@@ -1084,13 +1093,6 @@
       window.addEventListener('resize', resize);
       for (let i = 0; i < count; i++) flakes.push(makeFlake(true));
 
-      if (canHover) {
-        window.addEventListener('mousemove', e => {
-          trail.push({ x: e.clientX, y: e.clientY, life: 1 });
-          if (trail.length > 22) trail.shift();
-        }, { passive: true });
-      }
-
       function tick() {
         if (!document.hidden) {
           ctx.clearRect(0, 0, w, h);
@@ -1107,26 +1109,170 @@
             ctx.fillStyle = `rgba(226, 232, 240, ${f.alpha})`;
             ctx.fill();
           }
-          if (trail.length > 1) {
-            for (let i = trail.length - 1; i >= 0; i--) {
-              trail[i].life -= 0.045;
-              if (trail[i].life <= 0) trail.splice(i, 1);
-            }
-            for (let i = 1; i < trail.length; i++) {
-              const p0 = trail[i - 1], p1 = trail[i];
-              ctx.beginPath();
-              ctx.moveTo(p0.x, p0.y);
-              ctx.lineTo(p1.x, p1.y);
-              ctx.strokeStyle = `rgba(203, 213, 225, ${p1.life * 0.28})`;
-              ctx.lineWidth = Math.max(0.6, p1.life * 2.4);
-              ctx.lineCap = 'round';
-              ctx.stroke();
-            }
-          }
         }
         requestAnimationFrame(tick);
       }
       requestAnimationFrame(tick);
+    })();
+
+    (function initCursorTrail() {
+      const canvas = document.querySelector('.cursor-trail');
+      if (!canvas) return;
+      const motion = matchMedia('(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)');
+      const lifetime = 445;
+      const lengthLimit = 178;
+      const radius = 3.2;
+      const pulseDuration = 370;
+      const points = [];
+      const pulses = [];
+
+      let context, pointer, target, frame = 0, lastFrame = 0, scrollY = window.scrollY, lastBounds, sizeChanged = true;
+
+      function clearStroke() {
+        if (!lastBounds) return;
+        const { left, top, right, bottom } = lastBounds;
+        const pad = radius * 1.62 + 2;
+        context.clearRect(left - pad, top - pad, right - left + 2 * pad, bottom - top + 2 * pad);
+        lastBounds = undefined;
+      }
+      function stop() {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        target = undefined;
+        points.length = 0;
+        pulses.length = 0;
+        clearStroke();
+      }
+      function fitCanvas() {
+        const scale = Math.min(1.5, devicePixelRatio || 1);
+        canvas.width = Math.ceil(canvas.clientWidth * scale);
+        canvas.height = Math.ceil(canvas.clientHeight * scale);
+        context.setTransform(scale, 0, 0, scale, 0, 0);
+        sizeChanged = false;
+      }
+      function wake() {
+        context = context || canvas.getContext('2d');
+        if (!context) return false;
+        if (sizeChanged) fitCanvas();
+        if (!frame) {
+          lastFrame = performance.now();
+          frame = requestAnimationFrame(render);
+        }
+        return true;
+      }
+      function acceptsMouse(e) {
+        return e.pointerType === 'mouse' && motion.matches && !document.hidden;
+      }
+      function follow(pos) {
+        if (!wake()) return;
+        target = pos;
+        if (points.length === 0) points.push({ x: pos.x, y: pos.y, time: performance.now(), distance: 0 });
+      }
+      function rememberBounds(b) {
+        if (!lastBounds) { lastBounds = b; return; }
+        lastBounds.left = Math.min(lastBounds.left, b.left);
+        lastBounds.top = Math.min(lastBounds.top, b.top);
+        lastBounds.right = Math.max(lastBounds.right, b.right);
+        lastBounds.bottom = Math.max(lastBounds.bottom, b.bottom);
+      }
+      function traceEdge(path, edge) {
+        for (let i = 0; i < edge.length - 1; i++) {
+          const p = edge[i], n = edge[i + 1];
+          path.quadraticCurveTo(p.x, p.y, (p.x + n.x) / 2, (p.y + n.y) / 2);
+        }
+        const tip = edge[edge.length - 1];
+        path.lineTo(tip.x, tip.y);
+      }
+      function paintTrail(now, distance) {
+        const left = [], right = [];
+        const bounds = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+        const newestPulse = pulses[pulses.length - 1];
+        const wave = newestPulse ? Math.max(0, (now - newestPulse.time) / pulseDuration) : 1;
+
+        points.forEach((point, index) => {
+          const before = points[Math.max(0, index - 1)];
+          const after = points[Math.min(points.length - 1, index + 1)];
+          const dx = after.x - before.x, dy = after.y - before.y;
+          const tangent = Math.hypot(dx, dy) || 1;
+          const back = distance - point.distance;
+          const strength = Math.min(1 - (now - point.time) / lifetime, 1 - back / lengthLimit);
+          const endTaper = Math.min(1, back / 15, (point.distance - points[0].distance) / 18);
+          const swell = 1 + .62 * (1 - wave) * Math.exp(-Math.abs(back - wave * 124) / 22);
+          const half = radius * (strength ** .72) * endTaper * swell;
+          const nx = -dy / tangent * half, ny = dx / tangent * half;
+          left.push({ x: point.x + nx, y: point.y + ny });
+          right.push({ x: point.x - nx, y: point.y - ny });
+          bounds.left = Math.min(bounds.left, point.x);
+          bounds.right = Math.max(bounds.right, point.x);
+          bounds.top = Math.min(bounds.top, point.y);
+          bounds.bottom = Math.max(bounds.bottom, point.y);
+        });
+
+        const path = new Path2D();
+        path.moveTo(left[0].x, left[0].y);
+        traceEdge(path, left);
+        traceEdge(path, right.reverse());
+        path.closePath();
+        context.fillStyle = 'rgba(255, 255, 255, .45)';
+        context.fill(path);
+        rememberBounds(bounds);
+      }
+      function paintRipple(now, pulse) {
+        const t = Math.max(0, (now - pulse.time) / pulseDuration);
+        const spread = 5 + 23 * (1 - (1 - t) ** 3);
+        const path = new Path2D();
+        path.arc(pulse.x, pulse.y, spread, 0, 2 * Math.PI);
+        context.globalAlpha = (1 - t) ** 1.42;
+        context.lineWidth = 1.65 - .75 * t;
+        context.strokeStyle = 'rgba(255, 255, 255, .45)';
+        context.stroke(path);
+        context.globalAlpha = 1;
+        rememberBounds({ left: pulse.x - spread, top: pulse.y - spread, right: pulse.x + spread, bottom: pulse.y + spread });
+      }
+      function render(now) {
+        const prev = points[points.length - 1];
+        if (target && prev) {
+          const blend = 1 - Math.exp(-Math.max(0, now - lastFrame) / 42);
+          const dx = (target.x - prev.x) * blend, dy = (target.y - prev.y) * blend;
+          const step = Math.hypot(dx, dy);
+          if (step >= .55) points.push({ x: prev.x + dx, y: prev.y + dy, time: now, distance: prev.distance + step });
+        }
+        lastFrame = now;
+        const distance = points.length ? points[points.length - 1].distance : 0;
+        while (points.length && (now - points[0].time >= lifetime || distance - points[0].distance >= lengthLimit)) points.shift();
+        while (pulses.length && now - pulses[0].time >= pulseDuration) pulses.shift();
+        if (points.length === 0 && pulses.length === 0) { stop(); return; }
+        clearStroke();
+        if (points.length > 2) paintTrail(now, distance);
+        for (const pulse of pulses) paintRipple(now, pulse);
+        frame = requestAnimationFrame(render);
+      }
+      function leaveWindow() { pointer = undefined; stop(); }
+
+      window.addEventListener('pointermove', e => { if (acceptsMouse(e)) { pointer = { x: e.clientX, y: e.clientY }; follow(pointer); } }, { passive: true });
+      window.addEventListener('pointerdown', e => {
+        if (!acceptsMouse(e) || e.button !== 0) return;
+        pointer = { x: e.clientX, y: e.clientY };
+        follow(pointer);
+        if (!frame) return;
+        if (pulses.length === 4) pulses.shift();
+        pulses.push({ x: pointer.x, y: pointer.y, time: performance.now() });
+      }, { capture: true, passive: true });
+      window.addEventListener('wheel', e => { if (motion.matches && !document.hidden) pointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
+      document.documentElement.addEventListener('pointerleave', () => { pointer = undefined; target = undefined; });
+      window.addEventListener('scroll', () => {
+        const cur = window.scrollY, delta = cur - scrollY; scrollY = cur;
+        if (!delta || !pointer || !motion.matches || document.hidden) return;
+        follow(pointer);
+        const travel = Math.max(-54, Math.min(54, delta));
+        for (const p of points) p.y -= travel;
+        for (const p of pulses) p.y -= travel;
+      }, { passive: true });
+      window.addEventListener('resize', () => { stop(); sizeChanged = true; });
+      window.addEventListener('blur', leaveWindow);
+      window.addEventListener('pagehide', leaveWindow);
+      motion.addEventListener('change', leaveWindow);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) leaveWindow(); });
     })();
   </script>
 </body>
