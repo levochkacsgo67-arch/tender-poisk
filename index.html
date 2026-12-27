@@ -3,20 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+  <meta name="color-scheme" content="dark">
   <title>Тендеры - Южно-Сахалинск</title>
   <style>
     :root {
-      --bg: #f3f4f6;
-      --surface: #ffffff;
-      --surface-soft: #f8fafc;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --text: #0f172a;
-      --muted: #64748b;
-      --ink: #0f172a;
-      --ink-hover: #1e293b;
-      --ok-bg: #ecfdf5;
-      --ok-text: #065f46;
+      color-scheme: dark;
+      --bg: #08090b;
+      --surface: #111317;
+      --surface-soft: #171a20;
+      --surface-elevated: #1c2028;
+      --border: #252a34;
+      --border-strong: #3a4252;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --ink: #f8fafc;
+      --ink-text: #090a0d;
+      --ink-hover: #e2e8f0;
+      --ok-bg: #0b291e;
+      --ok-text: #6ee7b7;
+      --err-bg: #2a1215;
+      --err-border: #5c2329;
+      --err-text: #fca5a5;
       --radius: 16px;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -47,7 +54,7 @@
       border-radius: var(--radius);
       padding: 14px;
       margin-bottom: 16px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
     }
     .search-main {
       display: grid;
@@ -86,8 +93,8 @@
     }
     input:focus, select:focus, textarea:focus {
       outline: none;
-      background: #fff;
-      border-color: var(--ink);
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
     }
     @media (max-width: 860px) {
       input, select, textarea { font-size: 16px; }
@@ -135,12 +142,12 @@
     .chip:has(input:checked) {
       background: var(--ink);
       border-color: var(--ink);
-      color: #fff;
+      color: var(--ink-text);
     }
     .chip-settings {
       margin-left: auto;
       min-height: 34px;
-      background: #fff;
+      background: var(--surface-soft);
       color: var(--text);
       border: 1px solid var(--border);
       padding: 6px 13px;
@@ -215,8 +222,8 @@
     }
     .btn:focus, .chip-settings:focus { outline: none; }
     .btn:focus-visible, .chip-settings:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-    .btn-primary { background: var(--ink); color: #fff; }
-    .btn-ghost { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-primary { background: var(--ink); color: var(--ink-text); }
+    .btn-ghost { background: var(--surface-soft); color: var(--text); border-color: var(--border); }
     .btn-sm { min-height: 36px; padding: 6px 14px; font-size: 12px; }
     .btn:disabled { opacity: 0.6; cursor: wait; }
     @media (hover: hover) {
@@ -256,7 +263,7 @@
     @media (hover: hover) {
       .card:hover {
         border-color: var(--border-strong);
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
       }
     }
     @media (max-width: 680px) {
@@ -350,9 +357,9 @@
       color: var(--muted);
     }
     .error-box {
-      background: #fef2f2;
-      border: 1px solid #fecaca;
-      color: #991b1b;
+      background: var(--err-bg);
+      border: 1px solid var(--err-border);
+      color: var(--err-text);
       padding: 10px 14px;
       border-radius: 10px;
       margin-bottom: 12px;
@@ -363,7 +370,7 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.55);
+      background: rgba(0, 0, 0, 0.78);
       display: none;
       justify-content: center;
       align-items: flex-start;
@@ -374,11 +381,12 @@
     .modal-backdrop.open { display: flex; }
     .modal {
       background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: 16px;
       width: 100%;
       max-width: 800px;
       padding: 22px 24px;
-      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
     .modal-head {
       display: flex;
@@ -846,8 +854,8 @@
         msg.textContent = `Сохранено файлов: ${data.filesCount} (${data.folder})`;
       } catch (e) {
         msg.style.display = 'block';
-        msg.style.background = '#fef2f2';
-        msg.style.color = '#991b1b';
+        msg.style.background = 'var(--err-bg)';
+        msg.style.color = 'var(--err-text)';
         msg.textContent = e.message;
       } finally {
         btn.disabled = false;
