@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+  <title>Тендеры - Южно-Сахалинск</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --ink: #0f172a;
+      --ink-hover: #1e293b;
+      --ok-bg: #ecfdf5;
+      --ok-text: #065f46;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      overflow-x: clip;
+      touch-action: pan-y;
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 16px 56px;
+    }
+
+    /* Панель поиска */
+    .search-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .search-main {
+      display: grid;
+      grid-template-columns: 1fr 176px 130px auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+    @media (max-width: 860px) {
+      .search-main { grid-template-columns: 1fr 1fr; }
+      .search-main .wide { grid-column: span 2; }
+    }
+
+    input, select, textarea {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      background: var(--surface-soft);
+      color: var(--text);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    select {
+      height: 42px;
+      padding-right: 28px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    textarea {
+      min-height: 112px;
+      line-height: 1.45;
+      resize: vertical;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      background: #fff;
+      border-color: var(--ink);
+    }
+    @media (max-width: 860px) {
+      input, select, textarea { font-size: 16px; }
+      input, select { min-height: 44px; }
+      select { height: 44px; padding-left: 10px; }
+    }
+    @media (max-width: 440px) {
+      .search-main { grid-template-columns: 1.25fr 0.75fr; }
+    }
+
+    /* Чипы быстрых фильтров */
+    .chips-row {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .chip input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      width: 0;
+      height: 0;
+    }
+    .chip:has(input:checked) {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+    .chip-settings {
+      margin-left: auto;
+      min-height: 34px;
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    @media (max-width: 860px) {
+      .chip, .chip-settings {
+        min-height: 40px;
+        padding: 8px 14px;
+        font-size: 13px;
+      }
+      .chip-settings { margin-left: 0; }
+    }
+    @media (hover: hover) {
+      .chip:hover { border-color: var(--border-strong); }
+      .chip-settings:hover { border-color: var(--ink); }
+    }
+
+    .extra-filters {
+      display: none;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      align-items: end;
+    }
+    .extra-filters.open { display: grid; }
+    .extra-filters label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+    .checks {
+      display: flex;
+      gap: 12px;
+      min-height: 40px;
+      align-items: center;
+    }
+    .checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text);
+      margin: 0;
+      cursor: pointer;
+    }
+    .checks input { width: auto; min-height: auto; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 42px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:focus, .chip-settings:focus { outline: none; }
+    .btn:focus-visible, .chip-settings:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .btn-primary { background: var(--ink); color: #fff; }
+    .btn-ghost { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-sm { min-height: 36px; padding: 6px 14px; font-size: 12px; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    @media (hover: hover) {
+      .btn-primary:hover { background: var(--ink-hover); }
+      .btn-ghost:hover { border-color: var(--ink); }
+    }
+    @media (max-width: 860px) {
+      .btn { min-height: 44px; }
+      .btn-sm { min-height: 40px; padding: 8px 14px; font-size: 13px; }
+    }
+
+    .count-line {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0 4px 10px;
+      font-weight: 500;
+    }
+
+    /* Список карточек */
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      align-items: center;
+      cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    @media (hover: hover) {
+      .card:hover {
+        border-color: var(--border-strong);
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+      }
+    }
+    @media (max-width: 680px) {
+      .card { grid-template-columns: 1fr; gap: 12px; padding: 14px 16px; }
+    }
+    .card-left { min-width: 0; }
+    .card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .etp-tag {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.38;
+      margin-bottom: 5px;
+    }
+    .card-customer {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .card-price-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+    @media (max-width: 680px) {
+      .card-right {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+      }
+      .card-price-wrap { align-items: flex-start; min-width: 0; }
+    }
+    .price {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+    .date-line {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .status-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .error-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+
+    /* Модалка */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 24px 12px;
+      overflow-y: auto;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 800px;
+      padding: 22px 24px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .modal-head h2 {
+      margin: 4px 0 0;
+      font-size: 18px;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 680px) {
+      .modal { padding: 18px 16px; }
+      .actions-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .actions-row .btn-primary { grid-column: span 2; }
+      .actions-row .btn { width: 100%; padding: 8px 10px; font-size: 13px; }
+    }
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      max-width: 100%;
+    }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      padding: 14px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    .kv-item .k { font-size: 11px; color: var(--muted); }
+    .kv-item .v { font-size: 13px; font-weight: 600; margin-top: 2px; word-break: break-word; }
+
+    .block-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin: 16px 0 8px;
+    }
+    .files-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .file-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .file-name { font-size: 13px; font-weight: 500; word-break: break-word; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 7px 9px;
+      text-align: left;
+    }
+    th { background: var(--surface-soft); font-weight: 600; }
+
+    .save-msg {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      font-size: 12px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <form class="search-box" onsubmit="event.preventDefault(); runSearch(1);">
+      <div class="search-main">
+        <input id="f-q" class="wide" type="text" placeholder="Поиск: товар, название, заказчик...">
+        <select id="f-region">
+          <option value="yuzhno-sakhalinsk" selected>Южно-Сахалинск</option>
+          <option value="sakhalin">Сахалинская обл.</option>
+          <option value="all">Вся Россия</option>
+        </select>
+        <input id="f-price-to" type="number" min="0" value="400000" placeholder="Цена до ₽">
+        <button id="extra-btn" type="button" class="btn btn-ghost" onclick="toggleExtra()">Фильтры</button>
+        <button id="search-btn" type="submit" class="btn btn-primary">Найти</button>
+      </div>
+
+      <div id="extra-filters" class="extra-filters">
+        <div>
+          <label for="f-stage">Этап</label>
+          <select id="f-stage">
+            <option value="af" selected>Подача заявок</option>
+            <option value="ca">Работа комиссии</option>
+            <option value="pc">Завершена</option>
+            <option value="all">Подача + комиссия</option>
+          </select>
+        </div>
+        <div>
+          <label for="f-way">Способ</label>
+          <select id="f-way">
+            <option value="all" selected>Любой</option>
+            <option value="ZK">Котировки</option>
+            <option value="EA">Аукцион</option>
+            <option value="OK">Конкурс</option>
+          </select>
+        </div>
+        <div>
+          <label for="f-price-from">Цена от (₽)</label>
+          <input id="f-price-from" type="number" min="0" placeholder="0">
+        </div>
+        <div>
+          <label for="f-date-from">Размещено с</label>
+          <input id="f-date-from" type="text" placeholder="ДД.ММ.ГГГГ">
+        </div>
+        <div>
+          <label for="f-sort">Сортировка</label>
+          <select id="f-sort">
+            <option value="UPDATE_DATE" selected>Сначала новые</option>
+            <option value="PRICE_ASC">Дешевле</option>
+            <option value="PRICE_DESC">Дороже</option>
+          </select>
+        </div>
+        <div>
+          <label for="f-exclude-words">Минус-слова (через запятую)</label>
+          <input id="f-exclude-words" type="text" placeholder="топливо, уголь">
+        </div>
+        <div class="checks">
+          <label><input id="f-44" type="checkbox" checked> 44-ФЗ</label>
+          <label><input id="f-223" type="checkbox" checked> 223-ФЗ</label>
+        </div>
+      </div>
+
+      <div class="chips-row">
+        <label class="chip"><input id="f-exclude-med" type="checkbox" checked onchange="runSearch(1)"> Без медицины</label>
+        <label class="chip"><input id="f-exclude-food" type="checkbox" checked onchange="runSearch(1)"> Без продуктов</label>
+        <label class="chip"><input id="f-only-goods" type="checkbox" checked onchange="runSearch(1)"> Без услуг</label>
+        <label class="chip"><input id="f-exclude-smp" type="checkbox" checked onchange="runSearch(1)"> Без СМП</label>
+        <label class="chip"><input id="f-only-actual" type="checkbox" checked onchange="runSearch(1)"> Только актуальные</label>
+        <button type="button" class="chip-settings" onclick="openFilterConfig()">Настроить стоп-слова</button>
+      </div>
+    </form>
+
+    <div id="error-box" class="error-box" style="display:none"></div>
+    <div id="count-line" class="count-line"></div>
+    <div id="results" class="list"></div>
+    <div id="pagination" class="pagination"></div>
+  </main>
+
+  <div id="modal-backdrop" class="modal-backdrop" onclick="if (event.target === this) closeModal();">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
+      <div class="modal-head">
+        <div>
+          <div id="m-meta" class="card-meta"></div>
+          <h2 id="m-title">Загрузка...</h2>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal()">Закрыть</button>
+      </div>
+      <div id="m-body"></div>
+    </div>
+  </div>
+
+  <script>
+    let API_BASE = '';
+    async function initApiBase() {
+      const qApi = new URLSearchParams(location.search).get('api');
+      if (qApi) { API_BASE = qApi.replace(/\/+$/, ''); return; }
+      if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') return;
+      try {
+        const res = await fetch('config.json?t=' + Date.now());
+        if (res.ok) {
+          const cfg = await res.json();
+          if (cfg.api) API_BASE = String(cfg.api).replace(/\/+$/, '');
+        }
+      } catch (_) {}
+    }
+
+    function toggleExtra() {
+      document.getElementById('extra-filters').classList.toggle('open');
+    }
+
+    function updateExtraCount() {
+      let count = 0;
+      if (document.getElementById('f-stage').value !== 'af') count++;
+      if (document.getElementById('f-way').value !== 'all') count++;
+      if (document.getElementById('f-price-from').value.trim()) count++;
+      if (document.getElementById('f-date-from').value.trim()) count++;
+      if (document.getElementById('f-sort').value !== 'UPDATE_DATE') count++;
+      if (document.getElementById('f-exclude-words').value.trim()) count++;
+      if (!document.getElementById('f-44').checked) count++;
+      if (!document.getElementById('f-223').checked) count++;
+      document.getElementById('extra-btn').textContent = count ? `Фильтры (${count})` : 'Фильтры';
+    }
+
+    function shortWay(way) {
+      const w = (way || '').toLowerCase();
+      if (w.includes('котиров')) return 'Котировки';
+      if (w.includes('аукцион')) return 'Аукцион';
+      if (w.includes('конкурс')) return 'Конкурс';
+      const m = (way || '').match(/част[иь]\s+(\d+)\s+стать[иь]\s+(\d+)/i);
+      if (m) return `ч. ${m[1]} ст. ${m[2]}`;
+      if ((way || '').length > 28) return way.slice(0, 26) + '…';
+      return way || 'Закупка';
+    }
+
+    function cleanText(s) {
+      return String(s || '')
+        .replace(/([А-Яа-яЁёA-Za-z0-9])"([А-Яа-яЁёA-Za-z0-9])/g, '$1 "$2')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
+
+    function fmtMoney(val) {
+      if (val === null || val === undefined || val === '') return '-';
+      const num = Number(val);
+      if (Number.isNaN(num)) return String(val);
+      return num.toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₽';
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '-';
+      const dateOnly = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})(?:[+-]\d{2}:\d{2})?$/);
+      if (dateOnly) return `${dateOnly[3]}.${dateOnly[2]}.${dateOnly[1]}`;
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso;
+      return d.toLocaleString('ru-RU', {
+        timeZone: 'Asia/Sakhalin',
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function daysLeftText(iso) {
+      if (!iso) return '';
+      const dateOnly = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})([+-]\d{2}:\d{2})?$/);
+      const norm = dateOnly ? `${dateOnly[1]}-${dateOnly[2]}-${dateOnly[3]}T23:59:59${dateOnly[4] || '+11:00'}` : iso;
+      const end = new Date(norm);
+      if (Number.isNaN(end.getTime())) return '';
+      const diffHours = Math.round((end - new Date()) / 3600000);
+      if (diffHours < 0) return ' (истёк)';
+      const days = Math.floor(diffHours / 24);
+      const hours = diffHours % 24;
+      return days > 0 ? ` (${days} дн. ${hours} ч.)` : ` (${hours} ч.)`;
+    }
+
+    async function runSearch(page = 1) {
+      const btn = document.getElementById('search-btn');
+      const errBox = document.getElementById('error-box');
+      const resultsEl = document.getElementById('results');
+      const countEl = document.getElementById('count-line');
+      const pagEl = document.getElementById('pagination');
+
+      errBox.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Ищу...';
+      resultsEl.innerHTML = '<div class="status-box">Загрузка...</div>';
+      pagEl.innerHTML = '';
+
+      const params = new URLSearchParams({
+        q: document.getElementById('f-q').value.trim(),
+        region: document.getElementById('f-region').value,
+        stage: document.getElementById('f-stage').value,
+        way: document.getElementById('f-way').value,
+        priceFrom: document.getElementById('f-price-from').value.trim(),
+        priceTo: document.getElementById('f-price-to').value.trim(),
+        dateFrom: document.getElementById('f-date-from').value.trim(),
+        sort: document.getElementById('f-sort').value,
+        fz44: document.getElementById('f-44').checked ? '1' : '0',
+        fz223: document.getElementById('f-223').checked ? '1' : '0',
+        excludeMed: document.getElementById('f-exclude-med').checked ? '1' : '0',
+        excludeFood: document.getElementById('f-exclude-food').checked ? '1' : '0',
+        onlyGoods: document.getElementById('f-only-goods').checked ? '1' : '0',
+        excludeSmp: document.getElementById('f-exclude-smp').checked ? '1' : '0',
+        onlyActual: document.getElementById('f-only-actual').checked ? '1' : '0',
+        excludeWords: document.getElementById('f-exclude-words').value.trim(),
+        page: String(page),
+        perPage: '25',
+      });
+
+      try {
+        const res = await fetch(API_BASE + '/api/search?' + params.toString());
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Ошибка запроса');
+
+        countEl.textContent = data.filteredOut
+          ? `Найдено: ${data.total} (скрыто по фильтрам: ${data.filteredOut})`
+          : `Найдено: ${data.total}`;
+
+        if (!data.items.length) {
+          resultsEl.innerHTML = '<div class="status-box">Ничего не найдено</div>';
+          return;
+        }
+
+        resultsEl.innerHTML = data.items.map(item => `
+          <article class="card" onclick="openTender('${esc(item.regNumber)}', '${esc(item.link)}')">
+            <div class="card-left">
+              <div class="card-meta">
+                <span>${esc(item.fz)} · ${esc(shortWay(item.way))} · № ${esc(item.regNumber)}</span>
+                ${item.etpShort ? `<span class="etp-tag">${esc(item.etpShort)}</span>` : ''}
+              </div>
+              <div class="card-title">${esc(cleanText(item.object))}</div>
+              <div class="card-customer">${esc(cleanText(item.customer))}</div>
+            </div>
+            <div class="card-right">
+              <div class="card-price-wrap">
+                <div class="price">${fmtMoney(item.price)}</div>
+                <div class="date-line">${item.endDT ? 'До ' + esc(fmtDate(item.endDT)) + ' (SAH)' : 'Размещено ' + esc(item.published || '-')}</div>
+              </div>
+              ${item.etpDirectUrl
+                ? `<a class="btn btn-ghost btn-sm" href="${esc(item.etpDirectUrl)}" target="_blank" onclick="event.stopPropagation()">На ${esc(item.etpShort || 'площадку')} ↗</a>`
+                : `<a class="btn btn-ghost btn-sm" href="${esc(item.link)}" target="_blank" onclick="event.stopPropagation()">На ЕИС ↗</a>`
+              }
+            </div>
+          </article>
+        `).join('');
+
+        if (data.totalPages > 1) {
+          let pagHtml = '';
+          if (data.page > 1) pagHtml += `<button class="btn btn-ghost btn-sm" onclick="runSearch(${data.page - 1})">Назад</button>`;
+          pagHtml += `<span style="font-size:12px;color:var(--muted)">${data.page} / ${data.totalPages}</span>`;
+          if (data.page < data.totalPages) pagHtml += `<button class="btn btn-ghost btn-sm" onclick="runSearch(${data.page + 1})">Дальше</button>`;
+          pagEl.innerHTML = pagHtml;
+        }
+      } catch (e) {
+        errBox.textContent = e.message;
+        errBox.style.display = 'block';
+        resultsEl.innerHTML = '';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Найти';
+      }
+    }
+
+    async function openTender(regNumber, fallbackLink) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const titleEl = document.getElementById('m-title');
+      const metaEl = document.getElementById('m-meta');
+      const bodyEl = document.getElementById('m-body');
+
+      backdrop.classList.add('open');
+      metaEl.textContent = `№ ${regNumber}`;
+      titleEl.textContent = 'Загрузка...';
+      bodyEl.innerHTML = '<div class="status-box">Загружаю данные...</div>';
+
+      try {
+        const res = await fetch(API_BASE + '/api/tender?regNumber=' + encodeURIComponent(regNumber));
+        const d = await res.json();
+
+        if (d.error) {
+          titleEl.textContent = 'Закупка № ' + regNumber;
+          bodyEl.innerHTML = `
+            <div class="error-box">${esc(d.error)}</div>
+            <a class="btn btn-primary" href="${esc(fallbackLink || d.eisUrl)}" target="_blank">Открыть на ЕИС</a>
+          `;
+          return;
+        }
+
+        metaEl.innerHTML = `
+          <span>№ ${esc(d.regNumber)} · ${esc(shortWay(d.way))}</span>
+          ${d.etpShort ? `<span class="etp-tag">${esc(d.etpShort)}</span>` : ''}
+          ${d.isSmp ? `<span class="etp-tag">Только СМП</span>` : ''}
+        `;
+        titleEl.textContent = d.object || ('Закупка № ' + regNumber);
+
+        const g = d.guarantees || {};
+        const c = d.customer || {};
+        const hasFiles = (d.attachments || []).some(a => a.canDownload);
+
+        bodyEl.innerHTML = `
+          <div class="actions-row">
+            ${hasFiles ? `<a class="btn btn-primary" href="${API_BASE}/api/download-all?regNumber=${encodeURIComponent(regNumber)}">Скачать всё (.zip)</a>` : ''}
+            ${d.etpDirectUrl ? `<a class="btn btn-ghost" href="${esc(d.etpDirectUrl)}" target="_blank">На ${esc(d.etpShort || 'площадку')} ↗</a>` : ''}
+            ${hasFiles ? `<button id="save-lot-btn" class="btn btn-ghost" onclick="saveLot('${esc(regNumber)}')">В папку Тендеры</button>` : ''}
+            <a class="btn btn-ghost" href="${esc(fallbackLink || d.eisUrl)}" target="_blank">На ЕИС ↗</a>
+          </div>
+          <div id="save-msg" class="save-msg"></div>
+
+          <div class="kv-grid">
+            <div class="kv-item"><div class="k">Цена (НМЦК)</div><div class="v">${fmtMoney(d.maxPrice)}</div></div>
+            <div class="kv-item"><div class="k">Подача до (Южно-Сахалинск)</div><div class="v">${esc(fmtDate(d.endDT))}${esc(daysLeftText(d.endDT))}</div></div>
+            <div class="kv-item"><div class="k">Залог заявки</div><div class="v">${g.applicationAmount ? fmtMoney(g.applicationAmount) : 'Нет'}</div></div>
+            <div class="kv-item"><div class="k">Залог контракта</div><div class="v">${g.contractAmount ? fmtMoney(g.contractAmount) : (g.contractPart ? g.contractPart + '%' : 'Нет')}</div></div>
+            <div class="kv-item"><div class="k">Заказчик</div><div class="v">${esc(c.name || '-')}</div></div>
+            <div class="kv-item"><div class="k">Контакты</div><div class="v">${esc([c.phone, c.email].filter(Boolean).join(' · ') || '-')}</div></div>
+            ${d.deliveryPlace ? `<div class="kv-item"><div class="k">Куда везти</div><div class="v">${esc(d.deliveryPlace)}</div></div>` : ''}
+            ${d.deliveryTerm ? `<div class="kv-item"><div class="k">Срок поставки</div><div class="v">${esc(d.deliveryTerm)}</div></div>` : ''}
+          </div>
+
+          ${(d.items && d.items.length) ? `
+            <div class="block-title">Товары / услуги (${d.items.length})</div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Название</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead>
+                <tbody>
+                  ${d.items.map(it => `
+                    <tr>
+                      <td>${esc(cleanText(it.name))}</td>
+                      <td>${it.qty ? esc(it.qty + (it.unit ? ' ' + it.unit : '')) : '-'}</td>
+                      <td>${it.price ? fmtMoney(it.price) : '-'}</td>
+                      <td>${it.sum ? fmtMoney(it.sum) : '-'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : ''}
+
+          <div class="block-title">Документы (${(d.attachments || []).length})</div>
+          <div class="files-list">
+            ${(d.attachments && d.attachments.length) ? d.attachments.map(a => `
+              <div class="file-row">
+                <div class="file-name">${esc(a.fileName)}</div>
+                ${a.canDownload
+                  ? `<a class="btn btn-ghost btn-sm" href="${API_BASE}/api/download?uid=${encodeURIComponent(a.uid)}&name=${encodeURIComponent(a.fileName)}">Скачать</a>`
+                  : `<span style="font-size:12px;color:var(--muted)">На площадке</span>`
+                }
+              </div>
+            `).join('') : '<div style="color:var(--muted)">Нет файлов</div>'}
+          </div>
+        `;
+      } catch (e) {
+        bodyEl.innerHTML = `<div class="error-box">${esc(e.message)}</div>`;
+      }
+    }
+
+    async function saveLot(regNumber) {
+      const btn = document.getElementById('save-lot-btn');
+      const msg = document.getElementById('save-msg');
+      btn.disabled = true;
+      btn.textContent = 'Сохраняю...';
+      try {
+        const res = await fetch(API_BASE + '/api/save-lot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ regNumber }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Ошибка');
+        msg.style.display = 'block';
+        msg.textContent = `Сохранено файлов: ${data.filesCount} (${data.folder})`;
+      } catch (e) {
+        msg.style.display = 'block';
+        msg.style.background = '#fef2f2';
+        msg.style.color = '#991b1b';
+        msg.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'В папку Тендеры';
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.remove('open');
+    }
+
+    async function openFilterConfig() {
+      const backdrop = document.getElementById('modal-backdrop');
+      const titleEl = document.getElementById('m-title');
+      const metaEl = document.getElementById('m-meta');
+      const bodyEl = document.getElementById('m-body');
+
+      backdrop.classList.add('open');
+      metaEl.textContent = 'Гибкая настройка отсева';
+      titleEl.textContent = 'Стоп-слова и актуальность';
+      bodyEl.innerHTML = '<div class="status-box">Загрузка настроек...</div>';
+
+      try {
+        const cfg = await (await fetch(API_BASE + '/api/filters')).json();
+        bodyEl.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div>
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Медицина и реагенты (через запятую)</label>
+              <textarea id="cfg-med" rows="3">${esc((cfg.medWords || []).join(', '))}</textarea>
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Продукты питания (через запятую)</label>
+              <textarea id="cfg-food" rows="3">${esc((cfg.foodWords || []).join(', '))}</textarea>
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Услуги и работы (через запятую)</label>
+              <textarea id="cfg-service" rows="3">${esc((cfg.serviceWords || []).join(', '))}</textarea>
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Свои постоянные минус-слова (через запятую)</label>
+              <input id="cfg-custom" type="text" value="${esc((cfg.customWords || []).join(', '))}" placeholder="например: топливо, уголь, гсм">
+            </div>
+            <div style="max-width:220px;">
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Показывать не старше (дней)</label>
+              <input id="cfg-days" type="number" min="1" max="365" value="${esc(cfg.actualDays || 45)}">
+            </div>
+            <div class="actions-row" style="margin-top:4px;">
+              <button class="btn btn-primary" onclick="saveFilterConfig()">Сохранить и применить</button>
+              <button class="btn btn-ghost" onclick="resetFilterConfig()">Сбросить по умолчанию</button>
+            </div>
+          </div>
+        `;
+      } catch (e) {
+        bodyEl.innerHTML = `<div class="error-box">${esc(e.message)}</div>`;
+      }
+    }
+
+    async function saveFilterConfig() {
+      const splitList = id => document.getElementById(id).value.split(',').map(s => s.trim()).filter(Boolean);
+      const payload = {
+        medWords: splitList('cfg-med'),
+        foodWords: splitList('cfg-food'),
+        serviceWords: splitList('cfg-service'),
+        customWords: splitList('cfg-custom'),
+        actualDays: Number(document.getElementById('cfg-days').value || 45),
+      };
+      await fetch(API_BASE + '/api/filters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      closeModal();
+      runSearch(1);
+    }
+
+    async function resetFilterConfig() {
+      await fetch(API_BASE + '/api/filters/reset', { method: 'POST' });
+      openFilterConfig();
+      runSearch(1);
+    }
+
+    function esc(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    document.addEventListener('gesturestart', e => e.preventDefault());
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+    document.getElementById('extra-filters').addEventListener('change', updateExtraCount);
+    document.getElementById('extra-filters').addEventListener('input', updateExtraCount);
+    updateExtraCount();
+    initApiBase().then(() => runSearch(1));
+  </script>
+</body>
+</html>
