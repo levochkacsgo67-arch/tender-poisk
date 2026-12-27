@@ -550,10 +550,10 @@
       if (ent.dy !== 0) ent.x += (cx - ent.x) * Math.min(1, dt * 18);
 
       const crossedCenter =
-        (ent.dx > 0 && prevX <= cx && ent.x >= cx) ||
-        (ent.dx < 0 && prevX >= cx && ent.x <= cx) ||
-        (ent.dy > 0 && prevY <= cy && ent.y >= cy) ||
-        (ent.dy < 0 && prevY >= cy && ent.y <= cy) ||
+        (ent.dx > 0 && prevX < cx && ent.x >= cx) ||
+        (ent.dx < 0 && prevX > cx && ent.x <= cx) ||
+        (ent.dy > 0 && prevY < cy && ent.y >= cy) ||
+        (ent.dy < 0 && prevY > cy && ent.y <= cy) ||
         (ent.dx === 0 && ent.dy === 0);
 
       if (isWall(cx + ent.dx, cy + ent.dy, allowGate)) {
@@ -592,7 +592,7 @@
       }
 
       stepEntity(pac, dt, false, (cx, cy) => {
-        if (pac.nx !== 0 || pac.ny !== 0) {
+        if ((pac.nx !== 0 || pac.ny !== 0) && (pac.nx !== pac.dx || pac.ny !== pac.dy)) {
           if (!isWall(cx + pac.nx, cy + pac.ny, false)) {
             pac.x = cx; pac.y = cy;
             pac.dx = pac.nx; pac.dy = pac.ny;
