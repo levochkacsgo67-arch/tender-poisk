@@ -568,6 +568,29 @@
       pops.push({ x, y, text, color, life: 0.75 });
     }
 
+    function eatAt(cx, cy) {
+      if (cy < 0 || cy >= ROWS || cx < 0 || cx >= COLS) return;
+      const cell = grid[cy][cx];
+      if (cell !== '.' && cell !== 'o') return;
+      grid[cy][cx] = ' ';
+      dotsLeft--;
+      if (cell === '.') {
+        state.score += 10;
+      } else {
+        state.score += 50;
+        state.frightTimer = Math.max(3.5, 7.5 - (state.round - 1) * 0.45);
+        state.frightCombo = 0;
+        addPop(cx, cy, '+50', '#facc15');
+      }
+      if (state.score > state.best) state.best = state.score;
+      updateHud();
+      if (dotsLeft === 0) {
+        state.mode = 'round_clear';
+        saveProgress();
+        showOverlay(`Раунд ${state.round} пройден!`, `Счёт: ${state.score}. Дальше призраки быстрее.`, `Раунд ${state.round + 1}`, false);
+      }
+    }
+
     function update(dt) {
       if (state.mode !== 'playing') return;
 
@@ -601,29 +624,13 @@
         if (isWall(cx + pac.dx, cy + pac.dy, false)) {
           pac.dx = 0; pac.dy = 0;
         }
-        if (cy >= 0 && cy < ROWS && cx >= 0 && cx < COLS) {
-          const cell = grid[cy][cx];
-          if (cell === '.' || cell === 'o') {
-            grid[cy][cx] = ' ';
-            dotsLeft--;
-            if (cell === '.') {
-              state.score += 10;
-            } else {
-              state.score += 50;
-              state.frightTimer = Math.max(3.5, 7.5 - (state.round - 1) * 0.45);
-              state.frightCombo = 0;
-              addPop(cx, cy, '+50', '#facc15');
-            }
-            if (state.score > state.best) state.best = state.score;
-            updateHud();
-            if (dotsLeft === 0) {
-              state.mode = 'round_clear';
-              saveProgress();
-              showOverlay(`Раунд ${state.round} пройден!`, `Счёт: ${state.score}. Дальше призраки быстрее.`, `Раунд ${state.round + 1}`, false);
-            }
-          }
-        }
       });
+
+      const pcx = Math.round(pac.x);
+      const pcy = Math.round(pac.y);
+      if (Math.hypot(pac.x - pcx, pac.y - pcy) < 0.42) {
+        eatAt(pcx, pcy);
+      }
 
       if (pac.dx !== 0 || pac.dy !== 0) {
         pac.angle = Math.atan2(pac.dy, pac.dx);
