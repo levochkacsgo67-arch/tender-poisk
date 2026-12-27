@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23facc15'/%3E%3Cpolygon points='16,16 30,9 30,23' fill='%2308090b'/%3E%3C/svg%3E">
+  <title>Пакмен - Тендеры</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08090b;
+      --surface: #111317;
+      --surface-soft: #171a20;
+      --border: #252a34;
+      --border-strong: #3a4252;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #facc15;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+      touch-action: none;
+    }
+    .wrap {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 16px 14px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .hud {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+    .stat-k { font-size: 11px; color: var(--muted); }
+    .stat-v {
+      font-size: 17px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .lives-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 4px;
+      min-height: 16px;
+    }
+    .life-icon {
+      width: 14px;
+      height: 14px;
+      display: inline-block;
+    }
+    .board-box {
+      position: relative;
+      width: 100%;
+      max-width: 532px;
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      background: #08090b;
+    }
+    .overlay {
+      position: absolute;
+      inset: 10px;
+      border-radius: 10px;
+      background: rgba(8, 9, 11, 0.82);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s;
+    }
+    .overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .overlay h2 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -0.01em;
+    }
+    .overlay p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      max-width: 300px;
+    }
+    .controls-bar {
+      width: 100%;
+      max-width: 532px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #090a0d;
+    }
+    @media (hover: hover) {
+      .btn:hover { border-color: var(--border-strong); background: var(--surface-soft); }
+      .btn-primary:hover { background: #fde047; border-color: #fde047; }
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dpad {
+      display: none;
+      grid-template-columns: repeat(3, 56px);
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .dpad button {
+      height: 52px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    @media (max-width: 760px) {
+      .dpad { display: grid; }
+      .hud { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hud">
+      <div>
+        <div class="stat-k">Счёт</div>
+        <div id="ui-score" class="stat-v">0</div>
+      </div>
+      <div>
+        <div class="stat-k">Рекорд</div>
+        <div id="ui-best" class="stat-v">0</div>
+      </div>
+      <div>
+        <div class="stat-k">Раунд</div>
+        <div id="ui-round" class="stat-v">1</div>
+      </div>
+      <div>
+        <div class="stat-k">Жизни</div>
+        <div id="ui-lives" class="lives-row"></div>
+      </div>
+    </div>
+
+    <div class="board-box">
+      <canvas id="game" width="532" height="588"></canvas>
+      <div id="overlay" class="overlay show">
+        <h2 id="ov-title">Пакмен</h2>
+        <p id="ov-sub">Управление: W A S D (или стрелки). Собирай точки и избегай призраков.</p>
+        <div style="display:flex;gap:8px;margin-top:6px;">
+          <button id="ov-btn" class="btn btn-primary" type="button">Играть</button>
+          <button id="ov-reset" class="btn" type="button">Сбросить прогресс</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dpad" aria-label="Управление">
+      <div></div>
+      <button type="button" onpointerdown="setDir(0,-1)">▲</button>
+      <div></div>
+      <button type="button" onpointerdown="setDir(-1,0)">◀</button>
+      <button type="button" onpointerdown="setDir(0,1)">▼</button>
+      <button type="button" onpointerdown="setDir(1,0)">▶</button>
+    </div>
+
+    <div class="controls-bar">
+      <a class="btn" href="index.html">← К тендерам</a>
+      <span class="hint">WASD · Пробел - пауза</span>
+      <button class="btn" type="button" onclick="togglePause()">Пауза</button>
+    </div>
+  </div>
+
+  <script>
+    const CELL = 28;
+    const COLS = 19;
+    const ROWS = 21;
+    // # стена, . точка, o энерджайзер, - ворота дома, ' ' пусто
+    const BASE_MAP = [
+      '###################',
+      '#........#........#',
+      '#o##.###.#.###.##o#',
+      '#.................#',
+      '#.##.#.#####.#.##.#',
+      '#....#...#...#....#',
+      '####.### # ###.####',
+      '   #.#       #.#   ',
+      '####.# ##-## #.####',
+      '    .  #   #  .    ',
+      '####.# ##### #.####',
+      '   #.#       #.#   ',
+      '####.# ##### #.####',
+      '#........#........#',
+      '#.##.###.#.###.##.#',
+      '#o.#..... .....#.o#',
+      '##.#.#.#####.#.#.##',
+      '#....#...#...#....#',
+      '#.######.#.######.#',
+      '#.................#',
+      '###################',
+    ];
+
+    const SAVE_KEY = 'orien_tender_pacman_v1';
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const uiScore = document.getElementById('ui-score');
+    const uiBest = document.getElementById('ui-best');
+    const uiRound = document.getElementById('ui-round');
+    const uiLives = document.getElementById('ui-lives');
+    const overlay = document.getElementById('overlay');
+    const ovTitle = document.getElementById('ov-title');
+    const ovSub = document.getElementById('ov-sub');
+    const ovBtn = document.getElementById('ov-btn');
+    const ovReset = document.getElementById('ov-reset');
+
+    let grid = [];
+    let totalDots = 0;
+    let dotsLeft = 0;
+
+    let state = {
+      score: 0,
+      best: 0,
+      round: 1,
+      bestRound: 1,
+      lives: 3,
+      mode: 'ready', // ready | playing | paused | round_clear | gameover
+      frightTimer: 0,
+      frightCombo: 0,
+      waveTimer: 0,
+      chaseMode: true,
+    };
+
+    const pac = {
+      x: 9, y: 15,
+      dx: 0, dy: 0,
+      nx: 0, ny: 0,
+      speed: 6.4,
+      mouth: 0.25,
+      mouthDir: 1,
+      angle: 0,
+    };
+
+    const GHOST_CFG = [
+      { name: 'blinky', color: '#ef4444', sx: 9, sy: 7, scatterX: 17, scatterY: 1 },
+      { name: 'pinky',  color: '#f472b6', sx: 9, sy: 9, scatterX: 1,  scatterY: 1 },
+      { name: 'inky',   color: '#38bdf8', sx: 8, sy: 9, scatterX: 17, scatterY: 19 },
+      { name: 'clyde',  color: '#fb923c', sx: 10, sy: 9, scatterX: 1, scatterY: 19 },
+    ];
+    let ghosts = [];
+    const pops = [];
+
+    function loadProgress() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+        state.best = Number(raw.best || 0);
+        state.bestRound = Number(raw.bestRound || 1);
+        if (raw.round && raw.round > 1 && raw.lives > 0) {
+          state.round = Number(raw.round);
+          state.score = Number(raw.score || 0);
+          state.lives = Number(raw.lives);
+        }
+      } catch (_) {}
+    }
+
+    function saveProgress() {
+      if (state.score > state.best) state.best = state.score;
+      if (state.round > state.bestRound) state.bestRound = state.round;
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          best: state.best,
+          bestRound: state.bestRound,
+          round: state.mode === 'gameover' ? 1 : state.round,
+          score: state.mode === 'gameover' ? 0 : state.score,
+          lives: state.mode === 'gameover' ? 3 : state.lives,
+        }));
+      } catch (_) {}
+    }
+
+    function buildMap() {
+      grid = BASE_MAP.map(row => row.split(''));
+      totalDots = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r][c] === '.' || grid[r][c] === 'o') totalDots++;
+        }
+      }
+      dotsLeft = totalDots;
+    }
+
+    function resetActors() {
+      pac.x = 9; pac.y = 15;
+      pac.dx = 0; pac.dy = 0;
+      pac.nx = 0; pac.ny = 0;
+      pac.angle = 0;
+      pac.speed = Math.min(8.2, 6.4 + (state.round - 1) * 0.22);
+
+      const baseGhostSpeed = Math.min(7.6, 5.2 + (state.round - 1) * 0.28);
+      ghosts = GHOST_CFG.map((g, idx) => ({
+        ...g,
+        x: g.sx,
+        y: g.sy,
+        dx: idx === 0 ? -1 : 0,
+        dy: idx === 0 ? 0 : -1,
+        speed: baseGhostSpeed - idx * 0.12,
+        eaten: false,
+        releaseDelay: idx * 2.0,
+      }));
+      state.frightTimer = 0;
+      state.frightCombo = 0;
+      state.waveTimer = 0;
+      state.chaseMode = false;
+    }
+
+    function updateHud() {
+      uiScore.textContent = state.score.toLocaleString('ru-RU');
+      uiBest.textContent = state.best.toLocaleString('ru-RU');
+      uiRound.textContent = `${state.round} (рек: ${state.bestRound})`;
+      uiLives.innerHTML = '';
+      for (let i = 0; i < state.lives; i++) {
+        const s = document.createElement('span');
+        s.className = 'life-icon';
+        s.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="10" fill="#facc15"/><polygon points="12,12 24,6 24,18" fill="#111317"/></svg>';
+        uiLives.appendChild(s);
+      }
+    }
+
+    function isWall(c, r, allowGate = false) {
+      if (r < 0 || r >= ROWS) return true;
+      if (c < 0 || c >= COLS) return r !== 9; // туннель на 9-й строке
+      const ch = grid[r][c];
+      if (ch === '#') return true;
+      if (ch === '-' && !allowGate) return true;
+      return false;
+    }
+
+    function canTurn(x, y, dx, dy, allowGate = false) {
+      const cx = Math.round(x);
+      const cy = Math.round(y);
+      if (Math.abs(x - cx) > 0.22 || Math.abs(y - cy) > 0.22) return false;
+      return !isWall(cx + dx, cy + dy, allowGate);
+    }
+
+    function setDir(dx, dy) {
+      pac.nx = dx;
+      pac.ny = dy;
+      if (state.mode === 'ready') {
+        state.mode = 'playing';
+        overlay.classList.remove('show');
+      }
+    }
+
+    function showOverlay(title, sub, btnText, showReset = true) {
+      ovTitle.textContent = title;
+      ovSub.textContent = sub;
+      ovBtn.textContent = btnText;
+      ovReset.style.display = showReset ? 'inline-flex' : 'none';
+      overlay.classList.add('show');
+    }
+
+    function startOrResume() {
+      if (state.mode === 'gameover') {
+        state.score = 0;
+        state.round = 1;
+        state.lives = 3;
+        buildMap();
+        resetActors();
+      } else if (state.mode === 'round_clear') {
+        state.round++;
+        buildMap();
+        resetActors();
+      }
+      state.mode = 'playing';
+      overlay.classList.remove('show');
+      saveProgress();
+      updateHud();
+    }
+
+    function togglePause() {
+      if (state.mode === 'playing') {
+        state.mode = 'paused';
+        showOverlay('Пауза', 'Нажми пробел или кнопку ниже, чтобы продолжить.', 'Продолжить');
+      } else if (state.mode === 'paused') {
+        startOrResume();
+      }
+    }
+
+    ovBtn.addEventListener('click', startOrResume);
+    ovReset.addEventListener('click', () => {
+      state.score = 0;
+      state.round = 1;
+      state.lives = 3;
+      buildMap();
+      resetActors();
+      state.mode = 'playing';
+      overlay.classList.remove('show');
+      saveProgress();
+      updateHud();
+    });
+
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || k === 'ц' || e.key === 'ArrowUp') { e.preventDefault(); setDir(0, -1); }
+      else if (k === 's' || k === 'ы' || e.key === 'ArrowDown') { e.preventDefault(); setDir(0, 1); }
+      else if (k === 'a' || k === 'ф' || e.key === 'ArrowLeft') { e.preventDefault(); setDir(-1, 0); }
+      else if (k === 'd' || k === 'в' || e.key === 'ArrowRight') { e.preventDefault(); setDir(1, 0); }
+      else if (e.code === 'Space' || k === 'p' || k === 'з') {
+        e.preventDefault();
+        if (state.mode === 'ready' || state.mode === 'gameover' || state.mode === 'round_clear') startOrResume();
+        else togglePause();
+      }
+    });
+
+    let touchStart = null;
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches[0]) touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    canvas.addEventListener('touchmove', e => {
+      if (!touchStart || !e.touches[0]) return;
+      const dx = e.touches[0].clientX - touchStart.x;
+      const dy = e.touches[0].clientY - touchStart.y;
+      if (Math.hypot(dx, dy) < 18) return;
+      if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 1 : -1, 0);
+      else setDir(0, dy > 0 ? 1 : -1);
+      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+
+    function chooseGhostDir(g) {
+      const cx = Math.round(g.x);
+      const cy = Math.round(g.y);
+      const dirs = [
+        { dx: 0, dy: -1 },
+        { dx: -1, dy: 0 },
+        { dx: 0, dy: 1 },
+        { dx: 1, dy: 0 },
+      ];
+      const inHouse = cy >= 8 && cy <= 10 && cx >= 7 && cx <= 11;
+      const allowGate = g.eaten || inHouse;
+
+      let tx = g.scatterX, ty = g.scatterY;
+      if (g.eaten) {
+        tx = 9; ty = 9;
+      } else if (inHouse) {
+        tx = 9; ty = 7;
+      } else if (state.frightTimer > 0) {
+        // В испуге убегаем в противоположный от Пакмена угол
+        tx = pac.x < 9 ? 17 : 1;
+        ty = pac.y < 10 ? 19 : 1;
+      } else if (state.chaseMode) {
+        if (g.name === 'blinky') {
+          tx = Math.round(pac.x); ty = Math.round(pac.y);
+        } else if (g.name === 'pinky') {
+          tx = Math.round(pac.x + pac.dx * 4); ty = Math.round(pac.y + pac.dy * 4);
+        } else if (g.name === 'inky') {
+          const blinky = ghosts[0];
+          const ax = pac.x + pac.dx * 2, ay = pac.y + pac.dy * 2;
+          tx = Math.round(ax + (ax - blinky.x));
+          ty = Math.round(ay + (ay - blinky.y));
+        } else {
+          const dist = Math.hypot(pac.x - g.x, pac.y - g.y);
+          if (dist > 6) { tx = Math.round(pac.x); ty = Math.round(pac.y); }
+        }
+      }
+
+      const valid = dirs.filter(d => {
+        if (d.dx === -g.dx && d.dy === -g.dy) return false;
+        return !isWall(cx + d.dx, cy + d.dy, allowGate);
+      });
+      const pool = valid.length ? valid : dirs.filter(d => !isWall(cx + d.dx, cy + d.dy, allowGate));
+      if (!pool.length) return;
+
+      let best = pool[0];
+      let bestDist = Infinity;
+      for (const d of pool) {
+        const dist = Math.hypot((cx + d.dx) - tx, (cy + d.dy) - ty);
+        if (dist < bestDist) { bestDist = dist; best = d; }
+      }
+      g.dx = best.dx;
+      g.dy = best.dy;
+    }
+
+    function stepEntity(ent, dt, allowGate = false, onCell = null) {
+      const prevX = ent.x, prevY = ent.y;
+      const move = ent.speed * dt;
+      ent.x += ent.dx * move;
+      ent.y += ent.dy * move;
+
+      if (ent.x < -0.5) ent.x += COLS;
+      if (ent.x >= COLS - 0.5) ent.x -= COLS;
+
+      const cx = Math.round(ent.x);
+      const cy = Math.round(ent.y);
+
+      if (ent.dx !== 0) ent.y += (cy - ent.y) * Math.min(1, dt * 18);
+      if (ent.dy !== 0) ent.x += (cx - ent.x) * Math.min(1, dt * 18);
+
+      const crossedCenter =
+        (ent.dx > 0 && prevX <= cx && ent.x >= cx) ||
+        (ent.dx < 0 && prevX >= cx && ent.x <= cx) ||
+        (ent.dy > 0 && prevY <= cy && ent.y >= cy) ||
+        (ent.dy < 0 && prevY >= cy && ent.y <= cy) ||
+        (ent.dx === 0 && ent.dy === 0);
+
+      if (isWall(cx + ent.dx, cy + ent.dy, allowGate)) {
+        if ((ent.dx > 0 && ent.x > cx) || (ent.dx < 0 && ent.x < cx)) ent.x = cx;
+        if ((ent.dy > 0 && ent.y > cy) || (ent.dy < 0 && ent.y < cy)) ent.y = cy;
+      }
+
+      if (crossedCenter && onCell) onCell(cx, cy);
+    }
+
+    function addPop(x, y, text, color) {
+      pops.push({ x, y, text, color, life: 0.75 });
+    }
+
+    function update(dt) {
+      if (state.mode !== 'playing') return;
+
+      if (state.frightTimer > 0) {
+        state.frightTimer = Math.max(0, state.frightTimer - dt);
+      } else {
+        state.waveTimer += dt;
+        const cycle = state.waveTimer % 27;
+        state.chaseMode = cycle >= 7;
+      }
+
+      // Поворот Пакмена по буферу (мгновенный отклик)
+      if ((pac.nx !== 0 || pac.ny !== 0) && (pac.nx !== pac.dx || pac.ny !== pac.dy)) {
+        if (pac.nx === -pac.dx && pac.ny === -pac.dy) {
+          pac.dx = pac.nx; pac.dy = pac.ny;
+        } else if (canTurn(pac.x, pac.y, pac.nx, pac.ny, false)) {
+          pac.x = Math.round(pac.x);
+          pac.y = Math.round(pac.y);
+          pac.dx = pac.nx;
+          pac.dy = pac.ny;
+        }
+      }
+
+      stepEntity(pac, dt, false, (cx, cy) => {
+        if (pac.nx !== 0 || pac.ny !== 0) {
+          if (!isWall(cx + pac.nx, cy + pac.ny, false)) {
+            pac.x = cx; pac.y = cy;
+            pac.dx = pac.nx; pac.dy = pac.ny;
+          }
+        }
+        if (isWall(cx + pac.dx, cy + pac.dy, false)) {
+          pac.dx = 0; pac.dy = 0;
+        }
+        if (cy >= 0 && cy < ROWS && cx >= 0 && cx < COLS) {
+          const cell = grid[cy][cx];
+          if (cell === '.' || cell === 'o') {
+            grid[cy][cx] = ' ';
+            dotsLeft--;
+            if (cell === '.') {
+              state.score += 10;
+            } else {
+              state.score += 50;
+              state.frightTimer = Math.max(3.5, 7.5 - (state.round - 1) * 0.45);
+              state.frightCombo = 0;
+              addPop(cx, cy, '+50', '#facc15');
+            }
+            if (state.score > state.best) state.best = state.score;
+            updateHud();
+            if (dotsLeft === 0) {
+              state.mode = 'round_clear';
+              saveProgress();
+              showOverlay(`Раунд ${state.round} пройден!`, `Счёт: ${state.score}. Дальше призраки быстрее.`, `Раунд ${state.round + 1}`, false);
+            }
+          }
+        }
+      });
+
+      if (pac.dx !== 0 || pac.dy !== 0) {
+        pac.angle = Math.atan2(pac.dy, pac.dx);
+        pac.mouth += pac.mouthDir * dt * 5.2;
+        if (pac.mouth > 0.72) { pac.mouth = 0.72; pac.mouthDir = -1; }
+        if (pac.mouth < 0.06) { pac.mouth = 0.06; pac.mouthDir = 1; }
+      }
+
+      for (const g of ghosts) {
+        if (g.releaseDelay > 0) {
+          g.releaseDelay -= dt;
+          continue;
+        }
+        const curSpd = g.eaten ? 9.5 : (state.frightTimer > 0 ? g.speed * 0.65 : g.speed);
+        const savedSpd = g.speed;
+        g.speed = curSpd;
+        const cx = Math.round(g.x), cy = Math.round(g.y);
+        const inHouse = cy >= 8 && cy <= 10 && cx >= 7 && cx <= 11;
+        stepEntity(g, dt, g.eaten || inHouse, (nx, ny) => {
+          if (g.eaten && nx === 9 && ny === 9) {
+            g.eaten = false;
+          }
+          chooseGhostDir(g);
+        });
+        g.speed = savedSpd;
+
+        if (Math.hypot(g.x - pac.x, g.y - pac.y) < 0.62 && !g.eaten) {
+          if (state.frightTimer > 0) {
+            g.eaten = true;
+            state.frightCombo++;
+            const pts = 200 * (2 ** (state.frightCombo - 1));
+            state.score += pts;
+            addPop(g.x, g.y, `+${pts}`, '#38bdf8');
+            saveProgress();
+            updateHud();
+          } else {
+            state.lives--;
+            updateHud();
+            if (state.lives <= 0) {
+              state.mode = 'gameover';
+              saveProgress();
+              showOverlay('Игра окончена', `Раунд ${state.round} · Счёт: ${state.score} · Рекорд: ${state.best}`, 'Сыграть ещё', false);
+            } else {
+              resetActors();
+              saveProgress();
+            }
+            return;
+          }
+        }
+      }
+
+      for (let i = pops.length - 1; i >= 0; i--) {
+        pops[i].y -= dt * 1.1;
+        pops[i].life -= dt;
+        if (pops[i].life <= 0) pops.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Стены лабиринта и точки
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const ch = grid[r][c];
+          const x = c * CELL, y = r * CELL;
+          if (ch === '#') {
+            ctx.fillStyle = '#161b26';
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 6);
+            ctx.fill();
+            ctx.stroke();
+          } else if (ch === '-') {
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(x + 2, y + CELL / 2 - 2, CELL - 4, 4);
+          } else if (ch === '.') {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.arc(x + CELL / 2, y + CELL / 2, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (ch === 'o') {
+            const pulse = 5.5 + Math.sin(performance.now() * 0.008) * 1.2;
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(x + CELL / 2, y + CELL / 2, pulse, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      // Пакмен
+      const px = pac.x * CELL + CELL / 2;
+      const py = pac.y * CELL + CELL / 2;
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.arc(px, py, CELL * 0.42, pac.angle + pac.mouth, pac.angle + Math.PI * 2 - pac.mouth);
+      ctx.closePath();
+      ctx.fill();
+
+      // Призраки
+      for (const g of ghosts) {
+        const gx = g.x * CELL + CELL / 2;
+        const gy = g.y * CELL + CELL / 2;
+        const r = CELL * 0.41;
+
+        if (!g.eaten) {
+          let bodyColor = g.color;
+          if (state.frightTimer > 0) {
+            const blink = state.frightTimer < 2.0 && Math.floor(state.frightTimer * 6) % 2 === 0;
+            bodyColor = blink ? '#e2e8f0' : '#2563eb';
+          }
+          ctx.fillStyle = bodyColor;
+          ctx.beginPath();
+          ctx.arc(gx, gy - 2, r, Math.PI, 0);
+          ctx.lineTo(gx + r, gy + r - 2);
+          ctx.lineTo(gx + r * 0.45, gy + r - 6);
+          ctx.lineTo(gx, gy + r - 2);
+          ctx.lineTo(gx - r * 0.45, gy + r - 6);
+          ctx.lineTo(gx - r, gy + r - 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Глаза
+        const ex = g.dx * 2, ey = g.dy * 2;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(gx - 4, gy - 3, 3.3, 0, Math.PI * 2);
+        ctx.arc(gx + 4, gy - 3, 3.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#090a0d';
+        ctx.beginPath();
+        ctx.arc(gx - 4 + ex, gy - 3 + ey, 1.7, 0, Math.PI * 2);
+        ctx.arc(gx + 4 + ex, gy - 3 + ey, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Всплывающие очки
+      for (const p of pops) {
+        ctx.globalAlpha = Math.max(0, p.life / 0.75);
+        ctx.fillStyle = p.color;
+        ctx.font = 'bold 13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.text, p.x * CELL + CELL / 2, p.y * CELL + CELL / 2);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.04, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    loadProgress();
+    buildMap();
+    resetActors();
+    updateHud();
+    if (state.round > 1) {
+      showOverlay(`Раунд ${state.round}`, `Сохранённый прогресс: ${state.score} очков. Жми кнопку или WASD.`, 'Продолжить');
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
