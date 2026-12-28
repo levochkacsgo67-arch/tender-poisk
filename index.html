@@ -1063,7 +1063,7 @@
               <div class="file-row">
                 <div class="file-name">${esc(a.fileName)}</div>
                 ${a.canDownload
-                  ? `<a class="btn btn-ghost btn-sm" href="${API_BASE}/api/download?uid=${encodeURIComponent(a.uid)}&name=${encodeURIComponent(a.fileName)}">Скачать</a>`
+                  ? `<a class="btn btn-ghost btn-sm" href="${API_BASE ? `https://zakupki.gov.ru/44fz/filestore/public/1.0/download/priz/file.html?uid=${encodeURIComponent(a.uid)}` : `/api/download?uid=${encodeURIComponent(a.uid)}&name=${encodeURIComponent(a.fileName)}`}" target="_blank" rel="noopener">Скачать</a>`
                   : `<span style="font-size:12px;color:var(--muted)">На площадке</span>`
                 }
               </div>
