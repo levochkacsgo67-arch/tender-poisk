@@ -751,6 +751,13 @@
       if (qApi) { API_BASE = qApi.replace(/\/+$/, ''); return; }
       if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') return;
       try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 450);
+        const localRes = await fetch('http://127.0.0.1:8765/api/filters', { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (localRes.ok) { API_BASE = 'http://127.0.0.1:8765'; return; }
+      } catch (_) {}
+      try {
         const res = await fetch('config.json?t=' + Date.now());
         if (res.ok) {
           const cfg = await res.json();
