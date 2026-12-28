@@ -786,10 +786,12 @@
     <section id="zmo-view" style="display:none">
       <div class="search-box">
         <div class="actions-row" style="margin-bottom:10px;">
-          <a class="btn btn-primary" href="https://65.rts-tender.ru/search/sell?s=1&regs=6500000000000&sts=0&smp=2&dsoswo=false&isHomeReg=true&tst=0&sort=-PublicationDate" target="_blank" rel="noopener">Открыть 65.rts-tender.ru ↗</a>
-          <button class="btn btn-ghost" type="button" onclick="clearZmo()">Очистить список</button>
+          <button id="zmo-sync-btn" class="btn btn-primary" type="button" onclick="syncZmoFromGost()">Загрузить с 65.rts-tender.ru (Рутокен / ЭЦП)</button>
+          <a class="btn btn-ghost" href="https://65.rts-tender.ru/search/sell?s=1&regs=6500000000000&sts=0&smp=2&dsoswo=false&isHomeReg=true&tst=0&sort=-PublicationDate" target="_blank" rel="noopener">Открыть в браузере ↗</a>
+          <button class="btn btn-ghost" type="button" onclick="clearZmo()">Очистить</button>
         </div>
-        <textarea id="zmo-paste" rows="3" placeholder="Открой 65.rts-tender.ru, нажми Cmd+A и Cmd+C, затем вставь сюда (Cmd+V) — сайт сам разберёт все малые закупки и уберёт лишнее"></textarea>
+        <div id="zmo-status" class="save-msg" style="margin-bottom:10px;"></div>
+        <textarea id="zmo-paste" rows="2" placeholder="Запасной вариант: вставь текст со страницы 65.rts-tender.ru (Cmd+A → Cmd+C)"></textarea>
         <div style="display:grid;grid-template-columns:160px 1fr auto;gap:8px;margin-top:10px;align-items:center;">
           <input id="zmo-manual-reg" type="text" placeholder="Номер (напр. 11058493)">
           <input id="zmo-manual-title" type="text" placeholder="Название (необязательно)">
@@ -976,7 +978,49 @@
       openZmoLot(reg);
     }
 
-    function openZmoLot(reg) {
+    async function syncZmoFromGost() {
+      const btn = document.getElementById('zmo-sync-btn');
+      const st = document.getElementById('zmo-status');
+      btn.disabled = true;
+      btn.textContent = 'Подключаюсь к Chromium-Gost...';
+      st.style.display = 'none';
+      try {
+        const res = await apiFetch('/api/zmo/list');
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Ошибка');
+        if (data.status === 'need_auth') {
+          st.style.display = 'block';
+          st.style.background = '#291c0b';
+          st.style.color = '#fcd34d';
+          st.textContent = data.message;
+          return;
+        }
+        if (data.items && data.items.length) {
+          zmoLots = data.items;
+          localStorage.setItem(ZMO_STORAGE_KEY, JSON.stringify(zmoLots));
+          renderZmoList();
+          st.style.display = 'block';
+          st.style.background = 'var(--ok-bg)';
+          st.style.color = 'var(--ok-text)';
+          st.textContent = `Загружено закупок с 65.rts-tender.ru: ${data.items.length}`;
+        } else {
+          st.style.display = 'block';
+          st.style.background = '#291c0b';
+          st.style.color = '#fcd34d';
+          st.textContent = 'Список на странице пуст — проверь фильтры в открытом окне Chromium-Gost и нажми ещё раз.';
+        }
+      } catch (e) {
+        st.style.display = 'block';
+        st.style.background = 'var(--err-bg)';
+        st.style.color = 'var(--err-text)';
+        st.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Загрузить с 65.rts-tender.ru (Рутокен / ЭЦП)';
+      }
+    }
+
+    async function openZmoLot(reg) {
       const lot = zmoLots.find(l => l.regNumber === reg) || { regNumber: reg, title: `Закупка № ${reg}`, url: `https://65.rts-tender.ru/sell/${reg}` };
       const backdrop = document.getElementById('modal-backdrop');
       const titleEl = document.getElementById('m-title');
@@ -987,13 +1031,67 @@
       titleEl.textContent = lot.title;
       bodyEl.innerHTML = `
         <div class="actions-row">
-          <a class="btn btn-primary" href="${esc(lot.url)}" target="_blank" rel="noopener">Открыть на 65.rts-tender.ru ↗</a>
+          <button id="zmo-save-btn" class="btn btn-primary" type="button" onclick="saveZmoLot('${esc(reg)}', '${esc(lot.title)}')">Скачать всё в папку Tender</button>
+          <a class="btn btn-ghost" href="${esc(lot.url)}" target="_blank" rel="noopener">Открыть на 65.rts-tender.ru ↗</a>
           ${tenderLotsByReg.get(reg) ? `<button class="btn btn-ghost" type="button" onclick="openFolderLot('${esc(tenderLotsByReg.get(reg).folder)}')">Открыть в папке Tender</button>` : ''}
         </div>
         <div id="upload-msg" class="save-msg"></div>
+        <div id="zmo-detail-box"><div class="status-box">Загружаю карточку из Chromium-Gost...</div></div>
         ${renderDropZone(reg, lot.title)}
       `;
       bindDropZone(reg, lot.title);
+
+      try {
+        const res = await apiFetch('/api/zmo/detail?regNumber=' + encodeURIComponent(reg));
+        const d = await res.json();
+        const box = document.getElementById('zmo-detail-box');
+        if (!box) return;
+        if (d.status !== 'ok') {
+          box.innerHTML = `<div class="error-box" style="background:#291c0b;border-color:#78350f;color:#fcd34d;">${esc(d.message || d.error || 'Войди в Chromium-Gost и обнови')}</div>`;
+          return;
+        }
+        if (d.title) titleEl.textContent = d.title;
+        box.innerHTML = `
+          <div class="block-title">Файлы на 65.rts-tender.ru (${(d.files || []).length})</div>
+          <div class="files-list">
+            ${(d.files && d.files.length) ? d.files.map(f => `<div class="file-row"><div class="file-name">${esc(f.name)}</div><a class="btn btn-ghost btn-sm" href="${esc(f.url)}" target="_blank" rel="noopener">Открыть ↗</a></div>`).join('') : '<div style="color:var(--muted)">Файлы не найдены или доступны после входа по ЭЦП</div>'}
+          </div>
+          ${d.text ? `<div class="block-title">Информация со страницы</div><pre class="doc-pre">${esc(d.text)}</pre>` : ''}
+        `;
+      } catch (e) {
+        const box = document.getElementById('zmo-detail-box');
+        if (box) box.innerHTML = `<div class="error-box">${esc(e.message)}</div>`;
+      }
+    }
+
+    async function saveZmoLot(regNumber, title) {
+      const btn = document.getElementById('zmo-save-btn');
+      const msg = document.getElementById('upload-msg');
+      btn.disabled = true;
+      btn.textContent = 'Скачиваю через Chromium-Gost...';
+      try {
+        const res = await apiFetch('/api/zmo/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ regNumber, object: title }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Ошибка');
+        if (data.status === 'need_auth') throw new Error(data.message);
+        msg.style.display = 'block';
+        msg.style.background = 'var(--ok-bg)';
+        msg.style.color = 'var(--ok-text)';
+        msg.textContent = `Сохранено файлов: ${data.filesCount}${data.hasExtract ? ' · Выжимка.txt готова' : ''} (${data.folderName})`;
+        loadTenderLots();
+      } catch (e) {
+        msg.style.display = 'block';
+        msg.style.background = 'var(--err-bg)';
+        msg.style.color = 'var(--err-text)';
+        msg.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Скачать всё в папку Tender';
+      }
     }
 
     function renderDropZone(regNumber, title) {
