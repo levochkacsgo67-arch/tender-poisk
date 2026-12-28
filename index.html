@@ -680,6 +680,23 @@
       overflow-y: auto;
       color: var(--text);
     }
+    .drop-zone {
+      margin-top: 12px;
+      padding: 14px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 12px;
+      background: var(--surface-soft);
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .drop-zone.drag {
+      border-color: var(--ink);
+      background: var(--surface-elevated);
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
@@ -688,6 +705,7 @@
   <main class="container">
     <div class="mode-tabs" role="tablist">
       <button id="tab-search" class="mode-tab active" type="button" onclick="switchMode('search')">Поиск ЕИС</button>
+      <button id="tab-zmo" class="mode-tab" type="button" onclick="switchMode('zmo')">Малые закупки (ЗМО)</button>
       <button id="tab-folder" class="mode-tab" type="button" onclick="switchMode('folder')">Папка Tender</button>
     </div>
     <section id="search-view">
@@ -764,6 +782,22 @@
     <div id="count-line" class="count-line"></div>
     <div id="results" class="list"></div>
     <div id="pagination" class="pagination"></div>
+    </section>
+    <section id="zmo-view" style="display:none">
+      <div class="search-box">
+        <div class="actions-row" style="margin-bottom:10px;">
+          <a class="btn btn-primary" href="https://65.rts-tender.ru/search/sell?s=1&regs=6500000000000&sts=0&smp=2&dsoswo=false&isHomeReg=true&tst=0&sort=-PublicationDate" target="_blank" rel="noopener">Открыть 65.rts-tender.ru ↗</a>
+          <button class="btn btn-ghost" type="button" onclick="clearZmo()">Очистить список</button>
+        </div>
+        <textarea id="zmo-paste" rows="3" placeholder="Открой 65.rts-tender.ru, нажми Cmd+A и Cmd+C, затем вставь сюда (Cmd+V) — сайт сам разберёт все малые закупки и уберёт лишнее"></textarea>
+        <div style="display:grid;grid-template-columns:160px 1fr auto;gap:8px;margin-top:10px;align-items:center;">
+          <input id="zmo-manual-reg" type="text" placeholder="Номер (напр. 11058493)">
+          <input id="zmo-manual-title" type="text" placeholder="Название (необязательно)">
+          <button class="btn btn-ghost" type="button" onclick="openManualZmo()">Открыть лот</button>
+        </div>
+      </div>
+      <div id="zmo-count" class="count-line"></div>
+      <div id="zmo-list" class="list"></div>
     </section>
     <section id="folder-view" style="display:none">
       <div id="folder-count" class="count-line"></div>
@@ -856,10 +890,168 @@
 
     function switchMode(mode) {
       document.getElementById('tab-search').classList.toggle('active', mode === 'search');
+      document.getElementById('tab-zmo').classList.toggle('active', mode === 'zmo');
       document.getElementById('tab-folder').classList.toggle('active', mode === 'folder');
       document.getElementById('search-view').style.display = mode === 'search' ? '' : 'none';
+      document.getElementById('zmo-view').style.display = mode === 'zmo' ? '' : 'none';
       document.getElementById('folder-view').style.display = mode === 'folder' ? '' : 'none';
       if (mode === 'folder') renderFolderLots();
+      if (mode === 'zmo') renderZmoList();
+    }
+
+    const ZMO_STORAGE_KEY = 'orien_tender_zmo_v1';
+    let zmoLots = [];
+    try { zmoLots = JSON.parse(localStorage.getItem(ZMO_STORAGE_KEY) || '[]'); } catch (_) {}
+
+    function parseZmoText(raw) {
+      const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const found = [];
+      const seen = new Set();
+      for (let i = 0; i < lines.length; i++) {
+        const m = lines[i].match(/\b(1[01]\d{6})\b/);
+        if (!m) continue;
+        const reg = m[1];
+        if (seen.has(reg)) continue;
+        seen.add(reg);
+        const chunk = lines.slice(Math.max(0, i - 1), Math.min(lines.length, i + 8));
+        const priceLine = chunk.find(l => /₽|руб/i.test(l) && /\d/.test(l)) || '';
+        const dateLine = chunk.find(l => /\d{2}\.\d{2}\.\d{4}/.test(l)) || '';
+        const titleLine = chunk.find(l => l.length > 16 && !l.includes(reg) && !/₽|руб/i.test(l) && !/^(Подача|Приём|Закупка|Номер|Статус)/i.test(l)) || `Малая закупка № ${reg}`;
+        found.push({
+          regNumber: reg,
+          title: titleLine,
+          priceText: priceLine,
+          dateText: dateLine,
+          url: `https://65.rts-tender.ru/sell/${reg}`,
+        });
+      }
+      return found;
+    }
+
+    function renderZmoList() {
+      const countEl = document.getElementById('zmo-count');
+      const listEl = document.getElementById('zmo-list');
+      countEl.textContent = zmoLots.length ? `Загружено малых закупок: ${zmoLots.length}` : '';
+      if (!zmoLots.length) {
+        listEl.innerHTML = '<div class="status-box">Открой 65.rts-tender.ru, скопируй страницу (Cmd+A → Cmd+C) и вставь в поле выше</div>';
+        return;
+      }
+      listEl.innerHTML = zmoLots.map(lot => `
+        <article class="card" onclick="openZmoLot('${esc(lot.regNumber)}')">
+          <div class="card-left">
+            <div class="card-meta">
+              <span>ЗМО · <button type="button" class="copy-num" onclick="event.stopPropagation(); copyReg('${esc(lot.regNumber)}', this)">№ ${esc(lot.regNumber)}</button></span>
+              <span class="etp-tag">65.rts-tender.ru</span>
+              ${verdictBadge(tenderLotsByReg.get(lot.regNumber))}
+            </div>
+            <div class="card-title">${esc(lot.title)}</div>
+            <div class="card-customer">${esc(lot.dateText || 'Сахалинская область')}</div>
+          </div>
+          <div class="card-right">
+            <div class="card-price-wrap">
+              <div class="price">${esc(lot.priceText || '-')}</div>
+            </div>
+            <a class="btn btn-ghost btn-sm" href="${esc(lot.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">На 65.rts ↗</a>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function clearZmo() {
+      zmoLots = [];
+      localStorage.removeItem(ZMO_STORAGE_KEY);
+      document.getElementById('zmo-paste').value = '';
+      renderZmoList();
+    }
+
+    function openManualZmo() {
+      const reg = document.getElementById('zmo-manual-reg').value.replace(/\D+/g, '').trim();
+      const title = document.getElementById('zmo-manual-title').value.trim() || `Закупка № ${reg}`;
+      if (!reg) return;
+      if (!zmoLots.some(l => l.regNumber === reg)) {
+        zmoLots.unshift({ regNumber: reg, title, priceText: '', dateText: '', url: `https://65.rts-tender.ru/sell/${reg}` });
+        localStorage.setItem(ZMO_STORAGE_KEY, JSON.stringify(zmoLots));
+        renderZmoList();
+      }
+      openZmoLot(reg);
+    }
+
+    function openZmoLot(reg) {
+      const lot = zmoLots.find(l => l.regNumber === reg) || { regNumber: reg, title: `Закупка № ${reg}`, url: `https://65.rts-tender.ru/sell/${reg}` };
+      const backdrop = document.getElementById('modal-backdrop');
+      const titleEl = document.getElementById('m-title');
+      const metaEl = document.getElementById('m-meta');
+      const bodyEl = document.getElementById('m-body');
+      backdrop.classList.add('open');
+      metaEl.innerHTML = `<span>ЗМО · № ${esc(reg)}</span><span class="etp-tag">65.rts-tender.ru</span>${verdictBadge(tenderLotsByReg.get(reg))}`;
+      titleEl.textContent = lot.title;
+      bodyEl.innerHTML = `
+        <div class="actions-row">
+          <a class="btn btn-primary" href="${esc(lot.url)}" target="_blank" rel="noopener">Открыть на 65.rts-tender.ru ↗</a>
+          ${tenderLotsByReg.get(reg) ? `<button class="btn btn-ghost" type="button" onclick="openFolderLot('${esc(tenderLotsByReg.get(reg).folder)}')">Открыть в папке Tender</button>` : ''}
+        </div>
+        <div id="upload-msg" class="save-msg"></div>
+        ${renderDropZone(reg, lot.title)}
+      `;
+      bindDropZone(reg, lot.title);
+    }
+
+    function renderDropZone(regNumber, title) {
+      return `
+        <label class="drop-zone" id="drop-zone">
+          <input id="drop-input" type="file" multiple style="display:none">
+          Перетащи сюда файлы, скачанные с РТС-тендера / 65.rts-tender.ru (или нажми, чтобы выбрать) — сохраним в папку Tender и сразу сделаем Выжимку.txt
+        </label>
+      `;
+    }
+
+    function bindDropZone(regNumber, title) {
+      const zone = document.getElementById('drop-zone');
+      const input = document.getElementById('drop-input');
+      if (!zone || !input) return;
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+      zone.addEventListener('drop', e => {
+        e.preventDefault();
+        zone.classList.remove('drag');
+        if (e.dataTransfer.files.length) uploadLotFiles(regNumber, title, e.dataTransfer.files);
+      });
+      input.addEventListener('change', () => {
+        if (input.files.length) uploadLotFiles(regNumber, title, input.files);
+      });
+    }
+
+    async function uploadLotFiles(regNumber, title, fileList) {
+      const msg = document.getElementById('upload-msg') || document.getElementById('save-msg');
+      if (msg) {
+        msg.style.display = 'block';
+        msg.style.background = 'var(--ok-bg)';
+        msg.style.color = 'var(--ok-text)';
+        msg.textContent = 'Сохраняю файлы в папку Tender и делаю Выжимку.txt...';
+      }
+      try {
+        const files = await Promise.all([...fileList].map(f => new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res({ name: f.name, dataBase64: r.result });
+          r.onerror = rej;
+          r.readAsDataURL(f);
+        })));
+        const res = await apiFetch('/api/upload-lot-files', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ regNumber, object: title, files }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Ошибка загрузки');
+        if (msg) msg.textContent = `Сохранено: ${data.filesCount} шт.${data.hasExtract ? ' · Выжимка.txt готова' : ''} (${data.folderName})`;
+        loadTenderLots();
+      } catch (e) {
+        if (msg) {
+          msg.style.background = 'var(--err-bg)';
+          msg.style.color = 'var(--err-text)';
+          msg.textContent = e.message;
+        }
+      }
     }
 
     async function renderFolderLots() {
@@ -1258,9 +1450,11 @@
                   : `<span style="font-size:12px;color:var(--muted)">На площадке</span>`
                 }
               </div>
-            `).join('') : '<div style="color:var(--muted)">Нет файлов</div>'}
+            `).join('') : '<div style="color:var(--muted)">Нет файлов на ЕИС — скачай с площадки и закинь ниже</div>'}
           </div>
+          ${renderDropZone(regNumber, d.object || '')}
         `;
+        bindDropZone(regNumber, d.object || '');
       } catch (e) {
         bodyEl.innerHTML = `<div class="error-box">${esc(e.message)}</div>`;
       }
@@ -1392,6 +1586,14 @@
       if (e.target.matches('input[type="text"], input[type="number"]')) {
         clearTimeout(searchTimer);
         searchTimer = setTimeout(() => runSearch(1), 350);
+      }
+    });
+    document.getElementById('zmo-paste').addEventListener('input', e => {
+      const parsed = parseZmoText(e.target.value);
+      if (parsed.length) {
+        zmoLots = parsed;
+        localStorage.setItem(ZMO_STORAGE_KEY, JSON.stringify(zmoLots));
+        renderZmoList();
       }
     });
     initApiBase().then(() => { loadTenderLots(); runSearch(1); });
