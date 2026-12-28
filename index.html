@@ -944,10 +944,11 @@
             <div class="card-meta">
               <span>ЗМО · <button type="button" class="copy-num" onclick="event.stopPropagation(); copyReg('${esc(lot.regNumber)}', this)">№ ${esc(lot.regNumber)}</button></span>
               <span class="etp-tag">65.rts-tender.ru</span>
+              ${lot.isSmp ? '<span class="lot-badge warn">Для МСП</span>' : ''}
               ${verdictBadge(tenderLotsByReg.get(lot.regNumber))}
             </div>
             <div class="card-title">${esc(lot.title)}</div>
-            <div class="card-customer">${esc(lot.dateText || 'Сахалинская область')}</div>
+            <div class="card-customer">${esc([lot.customer, lot.dateText].filter(Boolean).join(' · ') || 'Сахалинская область')}</div>
           </div>
           <div class="card-right">
             <div class="card-price-wrap">
