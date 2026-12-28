@@ -1033,11 +1033,17 @@
       bodyEl.innerHTML = `
         <div class="actions-row">
           <button id="zmo-save-btn" class="btn btn-primary" type="button" onclick="saveZmoLot('${esc(reg)}', '${esc(lot.title)}')">Скачать всё в папку Tender</button>
-          <a class="btn btn-ghost" href="${esc(lot.url)}" target="_blank" rel="noopener">Открыть на 65.rts-tender.ru ↗</a>
+          <a class="btn btn-ghost" href="${esc(lot.url)}" target="_blank" rel="noopener">Открыть на площадке ↗</a>
           ${tenderLotsByReg.get(reg) ? `<button class="btn btn-ghost" type="button" onclick="openFolderLot('${esc(tenderLotsByReg.get(reg).folder)}')">Открыть в папке Tender</button>` : ''}
         </div>
         <div id="upload-msg" class="save-msg"></div>
-        <div id="zmo-detail-box"><div class="status-box">Загружаю карточку из Chromium-Gost...</div></div>
+        <div class="kv-grid">
+          <div class="kv-item"><div class="k">Цена (НМЦ)</div><div class="v">${esc(lot.priceText || '-')}</div></div>
+          <div class="kv-item"><div class="k">Срок / статус</div><div class="v">${esc(lot.dateText || 'Уточнить на площадке')}</div></div>
+          <div class="kv-item"><div class="k">Покупатель</div><div class="v">${esc(lot.customer || '-')}</div></div>
+          <div class="kv-item"><div class="k">Ограничение</div><div class="v">${lot.isSmp ? 'Только для МСП' : 'Общая (без МСП)'}</div></div>
+        </div>
+        <div id="zmo-detail-box"><div class="status-box">Проверяю файлы в Chromium-Gost...</div></div>
         ${renderDropZone(reg, lot.title)}
       `;
       bindDropZone(reg, lot.title);
@@ -1053,11 +1059,10 @@
         }
         if (d.title) titleEl.textContent = d.title;
         box.innerHTML = `
-          <div class="block-title">Файлы на 65.rts-tender.ru (${(d.files || []).length})</div>
+          <div class="block-title">Файлы на площадке (${(d.files || []).length})</div>
           <div class="files-list">
-            ${(d.files && d.files.length) ? d.files.map(f => `<div class="file-row"><div class="file-name">${esc(f.name)}</div><a class="btn btn-ghost btn-sm" href="${esc(f.url)}" target="_blank" rel="noopener">Открыть ↗</a></div>`).join('') : '<div style="color:var(--muted)">Файлы не найдены или доступны после входа по ЭЦП</div>'}
+            ${(d.files && d.files.length) ? d.files.map(f => `<div class="file-row"><div class="file-name">${esc(f.name)}</div><a class="btn btn-ghost btn-sm" href="${esc(f.url)}" target="_blank" rel="noopener">Открыть ↗</a></div>`).join('') : '<div style="color:var(--muted)">Файлы закрыты или лежат внутри карточки на площадке</div>'}
           </div>
-          ${d.text ? `<div class="block-title">Информация со страницы</div><pre class="doc-pre">${esc(d.text)}</pre>` : ''}
         `;
       } catch (e) {
         const box = document.getElementById('zmo-detail-box');
