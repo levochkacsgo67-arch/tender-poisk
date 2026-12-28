@@ -628,12 +628,69 @@
       .pacman-fab:hover { border-color: #facc15; transform: translateY(-2px); }
       .arkanoid-fab:hover { border-color: #38bdf8; transform: translateY(-2px); }
     }
+    .mode-tabs {
+      display: inline-flex;
+      gap: 6px;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .mode-tab {
+      min-height: 36px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .mode-tab.active {
+      background: #1e232d;
+      color: var(--text);
+    }
+    .lot-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #171b24;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+    .lot-badge.ok { border-color: #065f46; background: #0b291e; color: #6ee7b7; }
+    .lot-badge.stop { border-color: #5c2329; background: #2a1215; color: #fca5a5; }
+    .lot-badge.warn { border-color: #78350f; background: #291c0b; color: #fcd34d; }
+    .doc-pre {
+      margin-top: 12px;
+      padding: 14px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 55vh;
+      overflow-y: auto;
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
   <canvas id="snow-canvas" aria-hidden="true"></canvas>
   <canvas class="cursor-trail" aria-hidden="true"></canvas>
   <main class="container">
+    <div class="mode-tabs" role="tablist">
+      <button id="tab-search" class="mode-tab active" type="button" onclick="switchMode('search')">Поиск ЕИС</button>
+      <button id="tab-folder" class="mode-tab" type="button" onclick="switchMode('folder')">Папка Tender</button>
+    </div>
+    <section id="search-view">
     <form class="search-box" onsubmit="event.preventDefault(); runSearch(1);">
       <div class="search-main">
         <input id="f-q" class="wide" type="text" placeholder="Поиск: товар, название, заказчик...">
@@ -707,6 +764,11 @@
     <div id="count-line" class="count-line"></div>
     <div id="results" class="list"></div>
     <div id="pagination" class="pagination"></div>
+    </section>
+    <section id="folder-view" style="display:none">
+      <div id="folder-count" class="count-line"></div>
+      <div id="folder-list" class="list"></div>
+    </section>
   </main>
 
   <div class="games-dock">
@@ -769,6 +831,134 @@
     const searchCache = new Map();
     const tenderCache = new Map();
     const itemsByReg = new Map();
+    let tenderLots = [];
+    let tenderLotsByReg = new Map();
+
+    async function loadTenderLots() {
+      try {
+        const res = await apiFetch('/api/tender-lots');
+        if (!res.ok) return;
+        const data = await res.json();
+        tenderLots = data.lots || [];
+        tenderLotsByReg = new Map(tenderLots.map(l => [l.regNumber, l]));
+        const tabBtn = document.getElementById('tab-folder');
+        if (tabBtn) tabBtn.textContent = `Папка Tender (${tenderLots.length})`;
+      } catch (_) {}
+    }
+
+    function verdictBadge(lot) {
+      if (!lot) return '';
+      if (lot.verdict && lot.verdict.includes('СТОП')) return `<span class="lot-badge stop">${esc(lot.verdict)}</span>`;
+      if (lot.verdict && lot.verdict.includes('МОЖНО')) return `<span class="lot-badge ok">${esc(lot.verdict)}</span>`;
+      if (lot.verdict) return `<span class="lot-badge warn">${esc(lot.verdict)}</span>`;
+      return `<span class="lot-badge">В папке</span>`;
+    }
+
+    function switchMode(mode) {
+      document.getElementById('tab-search').classList.toggle('active', mode === 'search');
+      document.getElementById('tab-folder').classList.toggle('active', mode === 'folder');
+      document.getElementById('search-view').style.display = mode === 'search' ? '' : 'none';
+      document.getElementById('folder-view').style.display = mode === 'folder' ? '' : 'none';
+      if (mode === 'folder') renderFolderLots();
+    }
+
+    async function renderFolderLots() {
+      await loadTenderLots();
+      const countEl = document.getElementById('folder-count');
+      const listEl = document.getElementById('folder-list');
+      countEl.textContent = `Лотов в ~/Documents/Tender: ${tenderLots.length}`;
+      if (!tenderLots.length) {
+        listEl.innerHTML = '<div class="status-box">В папке Tender пока нет сохранённых лотов</div>';
+        return;
+      }
+      listEl.innerHTML = tenderLots.map(lot => `
+        <article class="card" onclick="openFolderLot('${esc(lot.folder)}')">
+          <div class="card-left">
+            <div class="card-meta">
+              <button type="button" class="copy-num" title="Копировать номер" onclick="event.stopPropagation(); copyReg('${esc(lot.regNumber)}', this)">№ ${esc(lot.regNumber)}</button>
+              ${verdictBadge(lot)}
+              ${lot.hasExtract ? '<span class="lot-badge">Выжимка</span>' : ''}
+            </div>
+            <div class="card-title">${esc(lot.title)}</div>
+            <div class="card-customer">${esc(lot.folder)} · файлов: ${lot.filesCount}</div>
+          </div>
+          <div class="card-right">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); openLotFinder('${esc(lot.folder)}')">В Finder</button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function openFolderLot(folder) {
+      const lot = tenderLots.find(l => l.folder === folder);
+      if (!lot) return;
+      const backdrop = document.getElementById('modal-backdrop');
+      const titleEl = document.getElementById('m-title');
+      const metaEl = document.getElementById('m-meta');
+      const bodyEl = document.getElementById('m-body');
+
+      backdrop.classList.add('open');
+      metaEl.innerHTML = `<span>№ ${esc(lot.regNumber)}</span>${verdictBadge(lot)}`;
+      titleEl.textContent = lot.title;
+      bodyEl.innerHTML = `
+        <div class="actions-row">
+          <button class="btn btn-primary" type="button" onclick="openLotFinder('${esc(lot.folder)}')">Открыть в Finder</button>
+          <button class="btn btn-ghost" type="button" onclick="extractLot('${esc(lot.folder)}', this)">${lot.hasExtract ? 'Обновить Выжимку' : 'Сделать Выжимку'}</button>
+          ${lot.hasExtract ? `<button class="btn btn-ghost" type="button" onclick="loadLotDoc('${esc(lot.folder)}', 'Выжимка.txt')">Выжимка.txt</button>` : ''}
+          ${lot.hasLawyer ? `<button class="btn btn-ghost" type="button" onclick="loadLotDoc('${esc(lot.folder)}', 'Юрист-разбор.md')">Разбор юриста</button>` : ''}
+          <a class="btn btn-ghost" href="https://zakupki.gov.ru/epz/order/notice/ea20/view/common-info.html?regNumber=${encodeURIComponent(lot.regNumber)}" target="_blank">На ЕИС ↗</a>
+        </div>
+        <div id="lot-doc-box"></div>
+        <div class="block-title">Файлы в папке (${lot.files.length})</div>
+        <div class="files-list">
+          ${lot.files.map(f => `<div class="file-row"><div class="file-name">${esc(f)}</div></div>`).join('')}
+        </div>
+      `;
+      if (lot.hasLawyer) loadLotDoc(lot.folder, 'Юрист-разбор.md');
+      else if (lot.hasExtract) loadLotDoc(lot.folder, 'Выжимка.txt');
+    }
+
+    async function loadLotDoc(folder, file) {
+      const box = document.getElementById('lot-doc-box');
+      if (!box) return;
+      box.innerHTML = '<div class="status-box">Читаю файл...</div>';
+      try {
+        const res = await apiFetch(`/api/lot-doc?folder=${encodeURIComponent(folder)}&file=${encodeURIComponent(file)}`);
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Ошибка');
+        box.innerHTML = `<div class="block-title">${esc(data.file)}</div><pre class="doc-pre">${esc(data.content)}</pre>`;
+      } catch (e) {
+        box.innerHTML = `<div class="error-box">${esc(e.message)}</div>`;
+      }
+    }
+
+    async function extractLot(folder, btn) {
+      btn.disabled = true;
+      btn.textContent = 'Сжимаю...';
+      try {
+        const res = await apiFetch('/api/extract-lot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folder }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Не удалось создать Выжимку');
+        await loadTenderLots();
+        openFolderLot(folder);
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function openLotFinder(folder) {
+      await apiFetch('/api/open-lot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder }),
+      }).catch(() => {});
+    }
 
     function apiFetch(path, opts = {}) {
       return fetch(API_BASE + path, opts);
@@ -932,6 +1122,7 @@
               <div class="card-meta">
                 <span>${esc(item.fz)} · ${esc(shortWay(item.way))} · <button type="button" class="copy-num" title="Копировать номер" onclick="event.stopPropagation(); copyReg('${esc(item.regNumber)}', this)">№ ${esc(item.regNumber)}</button></span>
                 ${item.etpShort ? `<span class="etp-tag">${esc(item.etpShort)}</span>` : ''}
+                ${verdictBadge(tenderLotsByReg.get(item.regNumber))}
               </div>
               <div class="card-title">${esc(cleanText(item.object))}</div>
               <div class="card-customer">${esc(cleanText(item.customer))}</div>
@@ -1089,7 +1280,8 @@
         const data = await res.json();
         if (!res.ok || data.error) throw new Error(data.error || 'Ошибка');
         msg.style.display = 'block';
-        msg.textContent = `Сохранено файлов: ${data.filesCount} (${data.folder})`;
+        msg.textContent = `Сохранено файлов: ${data.filesCount}${data.hasExtract ? ' · Выжимка.txt готова' : ''} (${data.folderName || data.folder})`;
+        loadTenderLots();
       } catch (e) {
         msg.style.display = 'block';
         msg.style.background = 'var(--err-bg)';
@@ -1202,7 +1394,7 @@
         searchTimer = setTimeout(() => runSearch(1), 350);
       }
     });
-    initApiBase().then(() => runSearch(1));
+    initApiBase().then(() => { loadTenderLots(); runSearch(1); });
 
     (function initSnow() {
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
